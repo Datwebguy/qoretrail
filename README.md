@@ -219,7 +219,7 @@ The website lives in [`web`](web) and imports the shared analyzer from `src/agen
 
 ## Credits
 
-Built on the [QoreChain SDK](https://www.npmjs.com/package/@qorechain/sdk) and its official workshop example (Apache-2.0), [viem](https://viem.sh), [CosmJS](https://github.com/cosmos/cosmjs), [noble-curves](https://github.com/paulmillr/noble-curves), [zod](https://zod.dev), [commander](https://github.com/tj/commander.js), [React](https://react.dev), [Vite](https://vite.dev), [Tailwind CSS](https://tailwindcss.com), [Motion](https://motion.dev) and [Lenis](https://lenis.darkroom.engineering).
+Built on the [QoreChain SDK](https://www.npmjs.com/package/@qorechain/sdk) and its official workshop example (Apache-2.0), [CosmJS](https://github.com/cosmos/cosmjs), [noble-curves](https://github.com/paulmillr/noble-curves), [zod](https://zod.dev), [commander](https://github.com/tj/commander.js), [React](https://react.dev), [Vite](https://vite.dev), [Tailwind CSS](https://tailwindcss.com), [Motion](https://motion.dev) and [Lenis](https://lenis.darkroom.engineering).
 
 ## License
 

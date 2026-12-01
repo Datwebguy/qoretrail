@@ -7,3 +7,6 @@ export { readAgentSnapshot, recordingFetch, type SnapshotRead } from "./agent/ch
 export { sealAnalysis, toJson } from "./agent/evidence.js";
 export * from "./evidence/index.js";
 export * from "./evidence/transport.js";
+export * from "./agent/policy.js";
+export * from "./agent/intent.js";
+export { expandSchedule, parseSchedule, type Due, type ScheduleEntry } from "./agent/schedule.js";

@@ -62,8 +62,8 @@ function Mark({ className = "" }: { className?: string }) {
 const SEV: Record<string, string> = {
   high: "text-bad bg-bad/10",
   medium: "text-warn bg-warn/10",
-  low: "text-dim bg-white/[0.06]",
-  info: "text-faint bg-white/[0.04]",
+  low: "text-dim bg-violet/10",
+  info: "text-faint bg-violet/[0.06]",
 };
 const SEV_LABEL: Record<string, string> = { high: "High", medium: "Medium", low: "Low", info: "Note" };
 
@@ -104,7 +104,7 @@ function Nav({ height }: { height: string | null }) {
   const go = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-[#120e2c]/55 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -127,7 +127,7 @@ function Nav({ height }: { height: string | null }) {
             <button
               key={id}
               onClick={() => go(id)}
-              className="rounded-md px-3 py-1.5 text-[13.5px] text-dim transition-colors hover:bg-white/[0.05] hover:text-fg"
+              className="rounded-md px-3 py-1.5 text-[13.5px] text-dim transition-colors hover:bg-violet/10 hover:text-fg"
             >
               {l}
             </button>
@@ -136,7 +136,7 @@ function Nav({ height }: { height: string | null }) {
             href={REPO}
             target="_blank"
             rel="noreferrer"
-            className="rounded-md px-3 py-1.5 text-[13.5px] text-dim transition-colors hover:bg-white/[0.05] hover:text-fg"
+            className="rounded-md px-3 py-1.5 text-[13.5px] text-dim transition-colors hover:bg-violet/10 hover:text-fg"
           >
             Source
           </a>
@@ -170,8 +170,8 @@ function Concept() {
     <svg viewBox="0 0 560 340" className="w-full max-w-[520px]" aria-hidden>
       <defs>
         <linearGradient id="g-l" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a99bff" />
-          <stop offset="1" stopColor="#6cc7ff" />
+          <stop offset="0" stopColor="#5b47e0" />
+          <stop offset="1" stopColor="#3aa0e8" />
         </linearGradient>
       </defs>
       <path d="M70 76 V 140 M70 186 V 250" stroke="url(#g-l)" strokeWidth="1.6" fill="none" />
@@ -182,27 +182,19 @@ function Concept() {
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, ease, delay: 0.15 + i * 0.15 }}
         >
-          <rect
-            x="20"
-            y={n.y}
-            width="100"
-            height="46"
-            rx="12"
-            fill="rgba(36,31,74,.7)"
-            stroke="rgba(169,155,255,.35)"
-          />
-          <circle cx="70" cy={n.y + 23} r="5" fill="#120e2c" stroke="#a99bff" strokeWidth="1.8" />
+          <rect x="20" y={n.y} width="100" height="46" rx="12" fill="#ffffff" stroke="rgba(91,71,224,.35)" />
+          <circle cx="70" cy={n.y + 23} r="5" fill="#ffffff" stroke="#5b47e0" strokeWidth="1.8" />
           <text
             x="140"
             y={n.y + 20}
-            fill="#ecebf5"
+            fill="#17142b"
             fontSize="15"
             fontFamily="Geist, sans-serif"
             fontWeight="500"
           >
             {n.t}
           </text>
-          <text x="140" y={n.y + 38} fill="#8d8aa8" fontSize="12" fontFamily="Geist, sans-serif">
+          <text x="140" y={n.y + 38} fill="#6b6886" fontSize="12" fontFamily="Geist, sans-serif">
             {n.s}
           </text>
         </motion.g>
@@ -214,23 +206,23 @@ function Concept() {
           width="160"
           height="118"
           rx="14"
-          fill="rgba(79,209,165,.06)"
-          stroke="rgba(79,209,165,.35)"
+          fill="rgba(12,138,100,.07)"
+          stroke="rgba(12,138,100,.35)"
         />
-        <text x="398" y="132" fill="#4fd1a5" fontSize="12" fontFamily="Geist Mono, monospace">
+        <text x="398" y="132" fill="#0c8a64" fontSize="12" fontFamily="Geist Mono, monospace">
           THE CHAIN DECIDES
         </text>
-        <text x="398" y="160" fill="#ecebf5" fontSize="13" fontFamily="Geist, sans-serif">
+        <text x="398" y="160" fill="#17142b" fontSize="13" fontFamily="Geist, sans-serif">
           0.5 QOR allowed
         </text>
-        <text x="398" y="184" fill="#ecebf5" fontSize="13" fontFamily="Geist, sans-serif">
+        <text x="398" y="184" fill="#17142b" fontSize="13" fontFamily="Geist, sans-serif">
           5 QOR refused
         </text>
-        <text x="398" y="208" fill="#8d8aa8" fontSize="11" fontFamily="Geist, sans-serif">
+        <text x="398" y="208" fill="#6b6886" fontSize="11" fontFamily="Geist, sans-serif">
           recorded, not simulated
         </text>
       </motion.g>
-      <path d="M330 163 H 380" stroke="rgba(169,155,255,.4)" strokeDasharray="3 4" fill="none" />
+      <path d="M330 163 H 380" stroke="rgba(91,71,224,.4)" strokeDasharray="3 4" fill="none" />
     </svg>
   );
 }
@@ -263,7 +255,7 @@ function Hero({
           <Reveal delay={0.05}>
             <h1 className="text-[38px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
               See the worst your AI agent can do{" "}
-              <span className="bg-gradient-to-b from-[#c9c1ff] to-[#7d78a6] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-b from-[#5b47e0] to-[#9a7bf7] bg-clip-text text-transparent">
                 before you give it money.
               </span>
             </h1>
@@ -272,14 +264,14 @@ function Hero({
             <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-dim">
               Agents that hold a spending key are easy to misconfigure. Paste a QoreChain account to see what
               its agent keys can really do, check that against your own policy, and plan safe limits before
-              you link anything. Every number is read from the chain.
+              you link anything. Every number in an analysis is read from the chain.
             </p>
           </Reveal>
           <Reveal delay={0.15}>
             <form
               id="analyze-form"
               onSubmit={submit}
-              className="edge glass mt-8 flex max-w-xl items-center gap-3 rounded-xl px-4 py-3 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(169,155,255,.12)]"
+              className="edge glass mt-8 flex max-w-xl items-center gap-3 rounded-xl px-4 py-3 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(91,71,224,.12)]"
             >
               <input
                 value={value}
@@ -292,7 +284,7 @@ function Hero({
               />
               <button
                 disabled={busy}
-                className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-[#120f2a] transition hover:brightness-110 disabled:opacity-60"
+                className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-60"
               >
                 {busy ? "Reading…" : "Analyze"}
               </button>
@@ -315,7 +307,7 @@ function Hero({
         <div className="relative flex justify-center lg:justify-end">
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 size-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(124,108,242,.4),rgba(90,120,255,.1)_45%,transparent_70%)] blur-2xl"
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(124,108,242,.22),rgba(90,150,255,.08)_45%,transparent_70%)] blur-2xl"
           />
           <Concept />
         </div>
@@ -364,17 +356,17 @@ function KeyCard({ k }: { k: KeyAnalysis }) {
           This key can no longer act, so it adds nothing to the worst case.
         </p>
       ) : (
-        <div className="grid gap-px bg-line">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-px bg-line">
           {k.denoms.length > 0 && (
             <div className="bg-panel/80 px-5 py-5 sm:px-6">
               <div className="fig mb-3">If this key is fully hijacked it can move at most</div>
               <div className="scroll-x overflow-x-auto">
-                <table className="w-full min-w-[520px] border-collapse text-left">
+                <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="text-[12px] text-faint">
-                      <th className="pb-2 pr-4 font-normal">Token</th>
-                      <th className="pb-2 pr-4 font-normal">Per payment</th>
-                      <th className="pb-2 pr-4 font-normal">Per UTC day</th>
+                      <th className="pb-2 pr-2 align-bottom font-normal sm:pr-4">Token</th>
+                      <th className="pb-2 pr-2 align-bottom font-normal sm:pr-4">Per payment</th>
+                      <th className="pb-2 pr-2 align-bottom font-normal sm:pr-4">Per UTC day</th>
                       <th className="pb-2 font-normal">Until expiry (upper bound)</th>
                     </tr>
                   </thead>
@@ -450,7 +442,7 @@ function Results({ r }: { r: LiveResult }) {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease }}
-      className="grid gap-4"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4"
     >
       <div className="flex flex-wrap items-center gap-3">
         <Provenance kind="live" />
@@ -620,7 +612,7 @@ function NumField({
   return (
     <label className="grid gap-1.5 text-[12.5px] text-faint">
       {label}
-      <span className="flex items-center gap-2 rounded-lg border border-line-2 bg-black/20 px-3 py-2 focus-within:border-violet/50">
+      <span className="flex items-center gap-2 rounded-lg border border-line-2 bg-ink-2 px-3 py-2 focus-within:border-violet/50">
         <input
           value={value}
           onChange={(e) => set(e.target.value)}
@@ -635,8 +627,8 @@ function NumField({
 
 function PolicyPanel({ a }: { a: AgentAnalysis }) {
   const [perTx, setPerTx] = useState("1");
-  const [daily, setDaily] = useState("3");
-  const [days, setDays] = useState("7");
+  const [daily, setDaily] = useState("6");
+  const [days, setDays] = useState("31");
   const policy: Policy = {};
   const bad: string[] = [];
   if (perTx.trim())
@@ -692,7 +684,7 @@ function PolicyPanel({ a }: { a: AgentAnalysis }) {
       </div>
       <details className="mt-4">
         <summary className="cursor-pointer text-[12.5px] text-faint">Run the same check in CI</summary>
-        <pre className="scroll-x mt-3 overflow-x-auto rounded-lg border border-line-2 bg-black/20 p-3 font-mono text-[12px] leading-relaxed text-dim">{`# policy.json\n${json}\n\nqoretrail agent check ${shortHex(a.address, 12, 6)} --policy policy.json   # exits 1 on any violation`}</pre>
+        <pre className="scroll-x mt-3 overflow-x-auto rounded-lg border border-line-2 bg-ink-2 p-3 font-mono text-[12px] leading-relaxed text-dim">{`# policy.json\n${json}\n\nqoretrail agent check ${shortHex(a.address, 12, 6)} --policy policy.json   # exits 1 on any violation`}</pre>
       </details>
     </div>
   );
@@ -773,7 +765,7 @@ function Planner() {
                   {fmtCap("uqor", cap.perTx)} per payment and {fmtCap("uqor", cap.daily)} per day. It counts
                   every remaining UTC day at the full daily cap.
                 </div>
-                <pre className="scroll-x overflow-x-auto rounded-lg border border-line-2 bg-black/20 p-3 font-mono text-[12px] text-dim">{`qoretrail agent link --per-tx ${perTx} --daily ${daily} --hours ${hours}`}</pre>
+                <pre className="scroll-x overflow-x-auto rounded-lg border border-line-2 bg-ink-2 p-3 font-mono text-[12px] text-dim">{`qoretrail agent link --per-tx ${perTx} --daily ${daily} --hours ${hours}`}</pre>
               </>
             ) : (
               <p className="text-[13.5px] text-warn">
@@ -863,7 +855,7 @@ function Proof() {
               </thead>
               <tbody>
                 {proof.payments.map((p) => {
-                  const [label, cls] = OUTCOME[p.outcome] ?? [p.outcome, "text-dim bg-white/5"];
+                  const [label, cls] = OUTCOME[p.outcome] ?? [p.outcome, "text-dim bg-violet/10"];
                   return (
                     <tr key={p.recordId} className="border-b border-line align-top last:border-0">
                       <td className="px-5 py-3.5 font-mono text-[12.5px] text-dim">
@@ -973,13 +965,13 @@ function VerifyRequest() {
             rows={6}
             spellCheck={false}
             aria-label="Signed request JSON"
-            className="w-full resize-y rounded-lg border border-line-2 bg-black/20 p-3 font-mono text-[12.5px] outline-none placeholder:text-faint focus:border-violet/50"
+            className="w-full resize-y rounded-lg border border-line-2 bg-ink-2 p-3 font-mono text-[12.5px] outline-none placeholder:text-faint focus:border-violet/50"
           />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               onClick={() => void run()}
               disabled={busy || !text.trim()}
-              className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-[#120f2a] transition hover:brightness-110 disabled:opacity-50"
+              className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-50"
             >
               {busy ? "Checking…" : "Verify"}
             </button>
