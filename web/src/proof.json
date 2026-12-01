@@ -1,7 +1,16 @@
 {
   "network": "QoreChain Diana testnet",
   "evidenceDir": "evidence/diana-2026-12-01",
-  "runsVerified": 12,
+  "runsVerified": 13,
+  "window": {
+    "observedAt": "2026-12-01T16:19:47.710Z",
+    "recordId": "ev_a6d2a40cae0035b35491e53e58ce9b92efddb073bd9fb3f20ef68cacba081466",
+    "run": "20261201-161947-b0c846ff",
+    "remainingBlocks": "17271",
+    "remainingTxs": "20",
+    "remainingValueUqor": "5000000",
+    "nativeOnly": true
+  },
   "payments": [
     {
       "observedAt": "2026-12-01T15:19:26.258Z",

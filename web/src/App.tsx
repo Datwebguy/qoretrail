@@ -496,6 +496,14 @@ function Results({ r }: { r: LiveResult }) {
           {a.window.live
             ? `open, ${a.window.remainingBlocks} blocks, ${a.window.remainingTxs} transactions and ${qor(a.window.remainingValueUqor)} left${a.window.nativeOnly ? ", native transfers only" : ""}${a.window.allowedTargets.length ? `, ${a.window.allowedTargets.length} allowed target(s)` : ""}.`
             : "none open."}
+          {!a.window.live && a.address === DEMO_ACCOUNT && proof.window && (
+            <span className="mt-2 block text-[12.5px] text-faint">
+              <Provenance kind="recorded" /> Last recorded window on this account (
+              {utc(proof.window.observedAt)}): {proof.window.remainingBlocks} blocks,{" "}
+              {proof.window.remainingTxs} transactions and {qor(BigInt(proof.window.remainingValueUqor))} left
+              {proof.window.nativeOnly ? ", native transfers only" : ""}. Sealed in the evidence set.
+            </span>
+          )}
         </div>
       )}
       {[...r.notes, ...a.findings.map((f) => f.text)].length > 0 && (

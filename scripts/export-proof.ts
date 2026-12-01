@@ -19,6 +19,16 @@ for (const r of runs) {
 }
 
 const payments: unknown[] = [];
+interface WindowFact {
+  observedAt: string;
+  recordId: string;
+  run: string;
+  remainingBlocks: string;
+  remainingTxs: string;
+  remainingValueUqor: string;
+  nativeOnly: boolean;
+}
+let window: WindowFact | null = null;
 let network = "";
 for (const r of runs) {
   const records = readFileSync(join(dir, "runs", r.runId, "records.jsonl"), "utf8")
@@ -27,6 +37,24 @@ for (const r of runs) {
     .map((l) => JSON.parse(l) as EvidenceRecord);
   for (const rec of records) {
     network = rec.network.label;
+    if (rec.subject.startsWith("agent-analysis:")) {
+      const w = (rec.value as { window?: Record<string, unknown> | null }).window;
+      if (
+        w &&
+        w["live"] === true &&
+        rec.verification.status === "verified" &&
+        (!window || rec.observedAt > window.observedAt)
+      )
+        window = {
+          observedAt: rec.observedAt,
+          recordId: rec.id,
+          run: r.runId,
+          remainingBlocks: String(w["remainingBlocks"]),
+          remainingTxs: String(w["remainingTxs"]),
+          remainingValueUqor: String(w["remainingValueUqor"]),
+          nativeOnly: w["nativeOnly"] === true,
+        };
+    }
     if (!rec.subject.startsWith("agent-payment:")) continue;
     const v = rec.value as {
       to: string;
@@ -61,6 +89,6 @@ payments.sort((a, b) =>
 );
 writeFileSync(
   out,
-  JSON.stringify({ network, evidenceDir: dir, runsVerified: runs.length, payments }, null, 2) + "\n",
+  JSON.stringify({ network, evidenceDir: dir, runsVerified: runs.length, window, payments }, null, 2) + "\n",
 );
 console.log(`exported ${payments.length} payment decision(s) from ${runs.length} verified run(s) to ${out}`);

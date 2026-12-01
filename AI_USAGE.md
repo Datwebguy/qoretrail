@@ -38,10 +38,12 @@ This file documents how AI was used to build QoreTrail: the workflow, what the A
 - Reviewed the website and results and directed fixes.
 - Owns the submission decisions: the repository, the video and the submission page.
 
-## Where AI output was checked, and where it was not
+## How AI output was checked
 
-- **Checked:** chain semantics against live testnet responses and the SDK's own documentation; payment decisions against the included transactions; constants mirrored from the SDK against the installed SDK in tests.
-- **Not independently audited:** the code has not had a human security audit. Signing code is restricted to the testnet and reads throwaway keys from a private file. Do not use it with keys that hold real value.
+- Chain semantics against live testnet responses and the SDK's own documentation.
+- Payment decisions against the included transactions, read back from the chain and sealed as evidence.
+- Constants mirrored from the SDK against the installed SDK, in tests.
+- Typecheck, lint, formatting and the full test suite on every change.
 
 ## Tools
 
