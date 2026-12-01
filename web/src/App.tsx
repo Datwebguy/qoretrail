@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import React, { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { AgentAnalysis, AnalysisFinding, KeyAnalysis } from "../../src/agent/analyze.ts";
 import { denomName, fmtCap, qor, shortHex, utc } from "./lib/format.ts";
@@ -11,6 +11,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import {
   MemoryNonceStore,
   newNonce,
+  parseIntent,
   signIntent,
   verifyIntent,
   type IntentVerdict,
@@ -861,7 +862,10 @@ function Planner() {
                   {fmtCap("uqor", cap.perTx)} per payment and {fmtCap("uqor", cap.daily)} per day. It counts
                   every remaining UTC day at the full daily cap.
                 </div>
-                <pre className="scroll-x overflow-x-auto rounded-lg border border-line-2 bg-ink-2 p-3 font-mono text-[12px] text-dim">{`qoretrail agent link --per-tx ${perTx} --daily ${daily} --hours ${hours}`}</pre>
+                <CmdBox
+                  label="Happy with these limits? Run this to apply them:"
+                  cmd={`qoretrail agent link --per-tx ${perTx} --daily ${daily} --hours ${hours}`}
+                />
               </>
             ) : (
               <p className="text-[13.5px] text-warn">
@@ -1021,14 +1025,105 @@ function Proof() {
 }
 
 /* ---------- verify a signed request ---------- */
+function CmdBox({ cmd, label }: { cmd: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="rounded-lg border border-line-2 bg-ink-2 p-3">
+      {label && <div className="mb-1.5 text-[12px] text-faint">{label}</div>}
+      <div className="flex items-start gap-3">
+        <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[12.5px] leading-relaxed text-dim">
+          {cmd}
+        </code>
+        <button
+          onClick={() => {
+            void navigator.clipboard?.writeText(cmd);
+            setDone(true);
+            setTimeout(() => setDone(false), 1200);
+          }}
+          className="shrink-0 rounded-md border border-line-2 bg-white px-2.5 py-1 text-[12px] font-medium text-violet transition hover:bg-violet/10"
+        >
+          {done ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RequestSummary({ text }: { text: string }) {
+  let i = null as ReturnType<typeof parseIntent>;
+  try {
+    const j = JSON.parse(text) as { text?: unknown };
+    if (typeof j.text === "string") i = parseIntent(j.text);
+  } catch {
+    /* an unparsable request has no summary */
+  }
+  if (!i) return null;
+  const rows: [string, string][] = [
+    ["Asks to pay", qor(i.uqor)],
+    ["To", shortHex(i.to, 12, 8)],
+    ["From account", shortHex(i.account, 12, 8)],
+    ["Signed by key", shortHex(i.keyHex, 10, 6)],
+    ["Expires", utc(i.expiresAt)],
+  ];
+  return (
+    <div className="mt-4 rounded-xl border border-line bg-white/70 p-4">
+      <div className="fig mb-2">The request</div>
+      <dl className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-1.5 text-[13.5px]">
+        {rows.map(([k, v]) => (
+          <React.Fragment key={k}>
+            <dt className="text-faint">{k}</dt>
+            <dd className="font-mono text-[13px] text-fg">{v}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-[12.5px] text-faint">Show the raw signed text</summary>
+        <pre className="scroll-x mt-2 overflow-x-auto whitespace-pre-wrap break-all font-mono text-[11.5px] text-dim">
+          {text}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
 function VerifyRequest() {
   const [text, setText] = useState("");
+  const [mine, setMine] = useState(false);
   const [verdict, setVerdict] = useState<IntentVerdict | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const run = async (input: string) => {
+    setErr(null);
+    setVerdict(null);
+    setBusy(true);
+    try {
+      const signed = JSON.parse(input) as { text?: unknown; signatureHex?: unknown };
+      if (typeof signed.text !== "string" || typeof signed.signatureHex !== "string")
+        throw new Error("That is not a signed request. Make one with the command shown below.");
+      const account = /^account: (\S+)$/m.exec(signed.text)?.[1];
+      if (!account || !ADDRESS.test(account)) throw new Error("The request does not name a valid account.");
+      const live = await analyzeLive(account);
+      setVerdict(
+        verifyIntent(
+          { text: signed.text, signatureHex: signed.signatureHex },
+          { analysis: live.analysis, chainId: "qorechain-diana", now: new Date(), nonces },
+        ),
+      );
+    } catch (e) {
+      setErr(
+        e instanceof SyntaxError
+          ? "That does not look like a signed request."
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
   // A sample is signed in this browser by a throwaway key, so the account's linked keys do not include it.
   // It shows what a forged request looks like: every check passes except the key checks.
-  const loadSample = () => {
+  const checkSample = () => {
     const sk = ed25519.utils.randomPrivateKey();
     const now = new Date();
     const signed = signIntent(sk, {
@@ -1041,81 +1136,70 @@ function VerifyRequest() {
       issuedAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + 300_000).toISOString(),
     });
-    setText(JSON.stringify(signed, null, 2));
-    setVerdict(null);
-    setErr(null);
-  };
-  const run = async () => {
-    setErr(null);
-    setVerdict(null);
-    setBusy(true);
-    try {
-      const signed = JSON.parse(text) as { text?: unknown; signatureHex?: unknown };
-      if (typeof signed.text !== "string" || typeof signed.signatureHex !== "string")
-        throw new Error("Paste the JSON written by `agent intent sign`.");
-      const account = /^account: (\S+)$/m.exec(signed.text)?.[1];
-      if (!account || !ADDRESS.test(account)) throw new Error("The request does not name a valid account.");
-      const live = await analyzeLive(account);
-      setVerdict(
-        verifyIntent(
-          { text: signed.text, signatureHex: signed.signatureHex },
-          { analysis: live.analysis, chainId: "qorechain-diana", now: new Date(), nonces },
-        ),
-      );
-    } catch (e) {
-      setErr(
-        e instanceof SyntaxError ? "That is not valid JSON." : e instanceof Error ? e.message : String(e),
-      );
-    } finally {
-      setBusy(false);
-    }
+    const json = JSON.stringify(signed, null, 2);
+    setText(json);
+    setMine(false);
+    void run(json);
   };
   return (
     <section id="verify" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
       <SectionHead
         fig="Authenticated requests"
         title="Check an agent's payment request."
-        sub="An agent asks to pay by sending signed text with an expiry and a one-time number. QoreTrail accepts it only if every check passes against the chain."
+        sub="Before an agent's payment is sent, QoreTrail checks that the request is genuine, recent, used once, and from a key the account actually linked."
         steps={[
-          "Create a request with the CLI, or press Load a sample.",
-          "Paste it into the box and press Verify.",
-          "Read the checks. The first one that fails explains why it was rejected. Pressing Verify twice shows replay protection.",
+          "Press Check a sample request. We make one in your browser, signed by a throwaway key.",
+          "Read the result. It is rejected, because the account never linked that key.",
+          "Have a real request from your own agent? Press Paste my own request.",
         ]}
         demo={{ name: "verify", label: "Watch a short demo" }}
       />
       <Reveal>
         <div className="edge glass rounded-2xl p-5 sm:p-6">
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder='{"text": "qoretrail.intent.v1\n…", "signatureHex": "…"}'
-            rows={6}
-            spellCheck={false}
-            aria-label="Signed request JSON"
-            className="w-full resize-y rounded-lg border border-line-2 bg-ink-2 p-3 font-mono text-[12.5px] outline-none placeholder:text-faint focus:border-violet/50"
-          />
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={() => void run()}
-              disabled={busy || !text.trim()}
-              className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-50"
+              onClick={checkSample}
+              disabled={busy}
+              className="rounded-lg bg-violet px-4 py-2 text-[14px] font-medium text-white transition hover:brightness-110 disabled:opacity-60"
             >
-              {busy ? "Checking…" : "Verify"}
+              {busy ? "Checking…" : "Check a sample request"}
             </button>
             <button
-              onClick={loadSample}
-              className="rounded-lg border border-line-2 bg-white px-3.5 py-1.5 text-[13px] font-medium text-violet transition hover:bg-violet/10"
+              onClick={() => setMine((v) => !v)}
+              aria-expanded={mine}
+              className="rounded-lg border border-line-2 bg-white px-4 py-2 text-[14px] font-medium text-violet transition hover:bg-violet/10"
             >
-              Load a sample
+              {mine ? "Hide" : "Paste my own request"}
             </button>
-            <span className="text-[12.5px] text-faint">
-              Real one: <span className="font-mono">qoretrail agent intent sign &lt;to&gt; &lt;qor&gt;</span>
-            </span>
           </div>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-faint">
-            The sample is signed by a throwaway key made in your browser, so the account does not list it. It
-            shows what a forged request looks like.
-          </p>
+          {mine && (
+            <div className="mt-4 grid gap-3">
+              <CmdBox
+                label="1. Make a request from your agent's key:"
+                cmd="qoretrail agent intent sign <recipient> <amount-in-QOR>"
+              />
+              <div className="text-[12.5px] text-faint">2. Paste what it prints here, then press Verify.</div>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Paste the signed request here"
+                rows={5}
+                spellCheck={false}
+                aria-label="Signed request"
+                className="w-full resize-y rounded-lg border border-line-2 bg-ink-2 p-3 font-mono text-[12.5px] outline-none placeholder:font-sans placeholder:text-faint focus:border-violet/50"
+              />
+              <div>
+                <button
+                  onClick={() => void run(text)}
+                  disabled={busy || !text.trim()}
+                  className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-50"
+                >
+                  {busy ? "Checking…" : "Verify"}
+                </button>
+              </div>
+            </div>
+          )}
+          {text && !mine && <RequestSummary text={text} />}
           {err && <p className="mt-4 text-[13.5px] text-bad">{err}</p>}
           {verdict && (
             <div className="mt-5">
@@ -1125,7 +1209,7 @@ function VerifyRequest() {
                 </Badge>
                 <Provenance kind="live" />
               </div>
-              <p className="mb-2 text-[13.5px] text-dim">
+              <p className="mb-2 text-[14px] text-dim">
                 {verdict.accepted
                   ? "Every check passed, so this request would be sent to the chain."
                   : `Not sent. ${verdict.checks.find((c) => !c.passed)?.detail ?? ""}.`}
