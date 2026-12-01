@@ -25,6 +25,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
 - [Proof run](#proof-run)
+- [Authenticated messaging](#authenticated-messaging)
 - [Evidence classes](#evidence-classes)
 - [Limits of this tool](#limits-of-this-tool)
 - [Development](#development)
@@ -84,6 +85,8 @@ The address above is a throwaway testnet account used by our own runs.
 | `agent fund <qor>` | Fund the agent's account from the gas wallet (testnet) |
 | `agent link --per-tx --daily [--hours]` | Link an agent key with spending rules (testnet) |
 | `agent pay <to> <qor>` | Attempt a payment as the agent and seal the decision (testnet) |
+| `agent intent sign <to> <qor>` | Sign a payment request with the agent key: chain, account, key, recipient, amount, nonce and expiry (testnet keys file) |
+| `agent intent verify <file> [--nonces <file>]` | Accept a request only if the signature, linked key, expiry and nonce all check out (read-only) |
 | `agent revoke` | Revoke the agent key (testnet) |
 | `evidence list <dir>` / `evidence verify <dir>` | List and verify sealed runs offline |
 
@@ -102,6 +105,10 @@ On 2026-12-01 the demo agent was linked with 1 QOR per payment and 3 QOR per UTC
 | 0.5 QOR | Refused | daily limit exceeded: spent 3000000, remaining 0 |
 
 All six runs in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) verify offline with `evidence verify`. The transaction hashes are in each record and open in the [explorer](https://explore.qore.network).
+
+## Authenticated messaging
+
+An agent's payment request is a signed text, not a trusted message. `agent intent sign` produces an ed25519-signed intent that names the chain, the owner account, the agent key, the recipient, the amount, a random 128-bit nonce and an expiry (at most 10 minutes). `agent intent verify` reads the account's keys from the chain and accepts the intent only if the signature matches, the key is an active linked key of that account, the intent has not expired and its nonce was never seen. A rejected check never consumes the nonce. This keeps forged, stale and replayed requests away from the chain; the spending rules still decide every payment.
 
 ## Evidence classes
 

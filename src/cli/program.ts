@@ -1,8 +1,17 @@
 import { randomBytes } from "node:crypto";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { Command } from "commander";
 import { analyzeAgent } from "../agent/analyze.js";
 import { readAgentSnapshot } from "../agent/chain.js";
 import { sealAnalysis, toJson } from "../agent/evidence.js";
+import {
+  MemoryNonceStore,
+  newNonce,
+  signIntent,
+  verifyIntent,
+  type NonceStore,
+  type SignedIntent,
+} from "../agent/intent.js";
 import { readTxRecorded, sealPayment } from "../agent/payments.js";
 import { renderAnalysis } from "../agent/render.js";
 import {
@@ -310,6 +319,85 @@ async function main(argv: string[]): Promise<void> {
           : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
       );
       exitCode = r.code === 0 ? 0 : 1;
+    });
+
+  const intent = agent
+    .command("intent")
+    .description("signed payment intents: authenticated requests with an expiry and replay protection");
+  intent
+    .command("sign")
+    .description("sign a payment intent with the agent key (testnet keys file; prints JSON)")
+    .argument("<to>", "recipient address")
+    .argument("<qor>", "amount in QOR")
+    .option("--ttl <seconds>", "lifetime in seconds (max 600)", "300")
+    .action(async (to: string, qor: string, o: { ttl: string }) => {
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      const ttl = Number(o.ttl);
+      if (!Number.isInteger(ttl) || ttl < 1 || ttl > 600)
+        throw new InputError("--ttl must be 1 to 600 seconds");
+      const now = (io.now ?? (() => new Date()))();
+      const signed = signIntent(a.agent.sk, {
+        chainId: tc.chainId,
+        account: a.owner.cosmos,
+        keyHex: a.agent.pkHex,
+        to,
+        uqor: toUqor(qor),
+        nonce: newNonce(),
+        issuedAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + ttl * 1000).toISOString(),
+      });
+      io.out(JSON.stringify(signed, null, 2) + "\n");
+      exitCode = 0;
+    });
+  intent
+    .command("verify")
+    .description("verify a signed intent against the chain's current agent keys (read-only)")
+    .argument("<file>", "JSON file written by `agent intent sign`")
+    .option(
+      "--nonces <file>",
+      "file that remembers used nonces (one per line); without it, replays are not detected across runs",
+    )
+    .action(async (file: string, o: { nonces?: string }) => {
+      const ctx = makeCtx(g(), false);
+      const signed = JSON.parse(readFileSync(file, "utf8")) as SignedIntent;
+      if (typeof signed.text !== "string" || typeof signed.signatureHex !== "string")
+        throw new InputError("not a signed intent file");
+      const account = /^account: (\S+)$/m.exec(signed.text)?.[1];
+      if (!account) throw new InputError("the intent does not name an account");
+      const now = ctx.now ?? (() => new Date());
+      const read = await readAgentSnapshot({
+        rest: ctx.network.rest,
+        address: account,
+        sink: ctx.sink,
+        now,
+        ...(ctx.fetchImpl ? { fetchImpl: ctx.fetchImpl } : {}),
+      });
+      const used =
+        o.nonces && existsSync(o.nonces)
+          ? new Set(readFileSync(o.nonces, "utf8").split("\n").filter(Boolean))
+          : new Set<string>();
+      const store: NonceStore = Object.assign(new MemoryNonceStore(), {
+        has: (n: string) => used.has(n),
+        add: (n: string) => {
+          used.add(n);
+          if (o.nonces) appendFileSync(o.nonces, n + "\n", { mode: 0o600 });
+        },
+      });
+      const v = verifyIntent(signed, {
+        analysis: analyzeAgent(read.snapshot, now()),
+        chainId: ctx.network.cosmosChainId,
+        now: now(),
+        nonces: store,
+      });
+      if (g().json) io.out(JSON.stringify(toJson(v), null, 2) + "\n");
+      else {
+        for (const c of v.checks)
+          io.out(`${c.passed ? "pass" : "FAIL"}  ${c.name}: ${sanitizeText(c.detail)}\n`);
+        for (const x of v.advisories) io.out(`note  ${x}\n`);
+        io.out(v.accepted ? "ACCEPTED\n" : "REJECTED\n");
+      }
+      exitCode = v.accepted ? 0 : 1;
     });
 
   const evidence = program
