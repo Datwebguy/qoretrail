@@ -1,3 +1,4 @@
+import { decodeRevertData, decodeTxMsgData, type RevertReason, type StoredOutcome } from "./txdata.js";
 import { decodeFunctionData, type Hex } from "viem";
 import { EvmRpcClient } from "../adapters/evm.js";
 import { RestClient, type Observed } from "../adapters/rest.js";
@@ -44,6 +45,18 @@ export interface Correlation {
   explanation: string;
 }
 
+export interface OutcomeCheck {
+  name: string;
+  passed: boolean | null;
+  detail: string;
+}
+export interface StoredOutcomeView {
+  decode: StoredOutcome;
+  revert?: RevertReason;
+  checks: OutcomeCheck[];
+  evidenceIds: string[];
+}
+
 export interface TraceCapability {
   method: string;
   available: boolean;
@@ -58,6 +71,7 @@ export interface TransactionInspection {
     hash: string;
     status: TxStatus;
     blockNumber?: string;
+    blockHash?: string;
     gasUsed?: string;
     from?: string;
     to?: string | null;
@@ -74,6 +88,8 @@ export interface TransactionInspection {
     evidenceIds: string[];
   };
   status: TxStatus;
+  /** Decoded stored execution outcome (Cosmos tx_response.data). Absent when the Cosmos tx was not read. */
+  storedOutcome?: StoredOutcomeView;
   crossvmEvents: CrossVmEvent[];
   messages: MessageLookup[];
   executionModel: {
@@ -223,6 +239,7 @@ export async function inspectTransaction(
         ? { blockNumber: String(rc?.["blockNumber"] ?? tx?.["blockNumber"]) }
         : {}),
       ...(typeof rc?.["gasUsed"] === "string" ? { gasUsed: rc["gasUsed"] } : {}),
+      ...(typeof rc?.["blockHash"] === "string" ? { blockHash: rc["blockHash"] } : {}),
       ...(typeof (tx?.["from"] ?? rc?.["from"]) === "string"
         ? { from: String(tx?.["from"] ?? rc?.["from"]) }
         : {}),
@@ -322,6 +339,7 @@ export async function inspectTransaction(
           evidenceIds: [t2.evidenceId, r2.evidenceId],
           ...(typeof rc2["blockNumber"] === "string" ? { blockNumber: rc2["blockNumber"] } : {}),
           ...(typeof rc2["gasUsed"] === "string" ? { gasUsed: rc2["gasUsed"] } : {}),
+          ...(typeof rc2["blockHash"] === "string" ? { blockHash: rc2["blockHash"] } : {}),
         };
         out.status = out.evm.status;
         out.correlations.push({
@@ -334,6 +352,8 @@ export async function inspectTransaction(
         });
       }
     }
+    // After the EVM view exists on both entry paths, so the cross-checks can compare both sides.
+    out.storedOutcome = storedOutcomeOf(cosmosTx, out, cosmosObs ? [cosmosObs.evidenceId] : []);
     if (out.status === "unknown" && !out.evm)
       out.status = cosmosTx.code === 0 ? "success" : cosmosTx.code !== undefined ? "reverted" : "unknown";
     for (const ev of out.crossvmEvents) {
@@ -480,14 +500,6 @@ export async function inspectTransaction(
         evidenceId: p.evidenceId,
       });
     }
-    const sub = await deps.evm.call("eth_subscribe", ["newHeads"]);
-    note(sub.evidenceId);
-    out.traces.push({
-      method: "eth_subscribe (HTTP)",
-      available: sub.status === "ok",
-      detail: `${sub.status === "ok" ? "answered" : sub.status === "rpc-error" ? sub.message : `endpoint unavailable: ${sub.reason}`}. Says nothing about the EVM WebSocket or consensus-RPC WebSocket endpoints.`,
-      evidenceId: sub.evidenceId,
-    });
     if (
       out.traces
         .filter((t) => t.method.startsWith("debug_") || t.method.startsWith("trace_"))
@@ -498,4 +510,51 @@ export async function inspectTransaction(
       );
   }
   return out;
+}
+
+/**
+ * Decodes the stored execution outcome and cross-checks it against the EVM receipt.
+ * The outcome is only reported as matching when every identifier that both sides carry agrees.
+ */
+function storedOutcomeOf(
+  cosmosTx: CosmosTxResponse,
+  out: TransactionInspection,
+  evidenceIds: string[],
+): StoredOutcomeView {
+  const decode = decodeTxMsgData(cosmosTx.data);
+  const checks: OutcomeCheck[] = [];
+  let revert: RevertReason | undefined;
+  if (decode.status === "decoded" && decode.eth) {
+    const e = decode.eth;
+    const evm = out.evm;
+    checks.push({
+      name: "hash_matches_receipt",
+      passed: evm && e.hash ? e.hash.toLowerCase() === evm.hash.toLowerCase() : null,
+      detail: evm && e.hash ? `stored ${e.hash}` : "no EVM receipt to compare",
+    });
+    checks.push({
+      name: "block_hash_matches_receipt",
+      passed:
+        evm?.blockHash && e.blockHash ? e.blockHash.toLowerCase() === evm.blockHash.toLowerCase() : null,
+      detail:
+        evm?.blockHash && e.blockHash ? `stored ${e.blockHash}` : "block hash not available on both sides",
+    });
+    checks.push({
+      name: "height_matches_block",
+      passed: evm?.blockNumber ? BigInt(evm.blockNumber) === BigInt(cosmosTx.height) : null,
+      detail: evm?.blockNumber
+        ? `Cosmos height ${cosmosTx.height}, EVM block ${BigInt(evm.blockNumber)}`
+        : "no EVM block to compare",
+    });
+    checks.push({
+      name: "gas_matches_receipt",
+      passed: evm?.gasUsed && e.gasUsed ? BigInt(evm.gasUsed) === BigInt(e.gasUsed) : null,
+      detail:
+        evm?.gasUsed && e.gasUsed
+          ? `stored ${e.gasUsed}, receipt ${BigInt(evm.gasUsed)}`
+          : "gas not available on both sides",
+    });
+    if (e.vmError !== undefined || evm?.status === "reverted") revert = decodeRevertData(e.ret);
+  }
+  return { decode, ...(revert ? { revert } : {}), checks, evidenceIds };
 }

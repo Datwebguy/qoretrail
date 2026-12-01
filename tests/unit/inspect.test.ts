@@ -95,15 +95,25 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.limitations.join(" ")).toMatch(/not an instruction-by-instruction EVM trace/);
   });
 
-  it("HTTP eth_subscribe failure is reported without implying WebSocket endpoints are unavailable", async () => {
-    const r = await inspectTransaction(
-      EVM_HASH,
-      deps(routes({ "rpc:eth_subscribe": rpcErr(-32601, "notifications not supported") })),
-    );
-    const sub = r.traces.find((t) => t.method === "eth_subscribe (HTTP)");
-    expect(sub?.available).toBe(false);
-    expect(sub?.detail).toMatch(/Says nothing about the EVM WebSocket or consensus-RPC WebSocket/);
-    expect(r.gaps.join(" ")).toMatch(/TRACE_METHOD_UNAVAILABLE/); // trace gap does not hinge on eth_subscribe
+  it("never probes eth_subscribe (WebSocket capability checks are deferred)", async () => {
+    const r = await inspectTransaction(EVM_HASH, deps(routes()));
+    expect(r.traces.map((t) => t.method)).toEqual([
+      "debug_traceTransaction",
+      "trace_transaction",
+      "debug_traceCall",
+    ]);
+    expect(r.gaps.join(" ")).toMatch(/TRACE_METHOD_UNAVAILABLE/);
+  });
+
+  it("the read-only client refuses eth_subscribe", async () => {
+    const { EvmRpcClient } = await import("../../src/adapters/evm.js");
+    const { EvidenceLog } = await import("../../src/core/evidence.js");
+    const c = new EvmRpcClient("https://x.invalid", new EvidenceLog(), {
+      timeoutMs: 1,
+      maxRetries: 0,
+      maxResponseBytes: 1,
+    });
+    await expect(c.call("eth_subscribe", ["newHeads"])).rejects.toThrow(/not on the read-only allowlist/);
   });
 
   it("a supported trace method is detected as available", async () => {

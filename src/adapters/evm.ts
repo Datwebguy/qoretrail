@@ -35,7 +35,6 @@ export const READ_ONLY_METHODS = new Set([
   "debug_traceTransaction",
   "trace_transaction",
   "debug_traceCall",
-  "eth_subscribe",
   "qor_getCrossVMMessage",
 ]);
 

@@ -413,6 +413,74 @@ export async function cmdInspect(
     detail: r.executionModel.basis,
     evidenceIds: ev,
   });
+  const so = r.storedOutcome;
+  if (so) {
+    const d = so.decode;
+    const failedCheck = so.checks.find((c) => c.passed === false);
+    const rv = so.revert;
+    const reason = !rv
+      ? undefined
+      : rv.kind === "error_string"
+        ? `Error("${rv.message}")`
+        : rv.kind === "panic"
+          ? `Panic(${rv.code})${rv.meaning ? `: ${rv.meaning}` : ""}`
+          : rv.kind === "custom_error"
+            ? rv.detail
+            : rv.kind === "none"
+              ? "no revert data returned"
+              : `revert data could not be decoded (${rv.detail})`;
+    findings.push(
+      d.status !== "decoded"
+        ? {
+            code: "EXECUTION_OUTCOME",
+            status: d.status === "absent" ? "warning" : "unknown",
+            severity: "low",
+            required: false,
+            title:
+              d.status === "absent"
+                ? "No stored execution outcome"
+                : "Stored execution outcome could not be decoded",
+            detail: `${d.reason}. No revert reason is reported.`,
+            evidenceIds: so.evidenceIds,
+          }
+        : !d.eth
+          ? {
+              code: "EXECUTION_OUTCOME",
+              status: "warning",
+              severity: "low",
+              required: false,
+              title: "Stored outcome has no EVM execution response",
+              detail: `Message responses: ${d.msgResponses.map((m) => m.typeUrl).join(", ") || "(none)"}.`,
+              evidenceIds: so.evidenceIds,
+            }
+          : failedCheck
+            ? {
+                code: "EXECUTION_OUTCOME",
+                status: "fail",
+                severity: "high",
+                required: false,
+                title: "Stored outcome does not match the EVM receipt",
+                detail: `${failedCheck.name}: ${failedCheck.detail}. The decoded outcome is not trusted.`,
+                evidenceIds: so.evidenceIds,
+              }
+            : {
+                code: "EXECUTION_OUTCOME",
+                status: "pass",
+                severity: "info",
+                required: false,
+                title: d.eth.vmError
+                  ? `Stored outcome: ${d.eth.vmError}`
+                  : "Stored outcome: executed without a VM error",
+                detail: `Decoded from the Cosmos transaction's stored MsgEthereumTxResponse (gas used ${d.eth.gasUsed ?? "unknown"}, ${d.eth.logCount} log(s)); matches the EVM receipt (${
+                  so.checks
+                    .filter((c) => c.passed === true)
+                    .map((c) => c.name)
+                    .join(", ") || "no comparable fields"
+                }).${reason ? ` Revert reason: ${reason}.` : ""}`,
+                evidenceIds: so.evidenceIds,
+              },
+    );
+  }
   for (const m of r.messages) {
     findings.push({
       code: "MESSAGE_RECORD",

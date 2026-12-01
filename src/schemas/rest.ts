@@ -96,6 +96,8 @@ export const cosmosTxResponseSchema = z
     codespace: z.string().optional(),
     gas_used: z.string().optional(),
     timestamp: z.string().optional(),
+    /** Hex-encoded TxMsgData (stored Msg responses). */
+    data: z.string().optional(),
     events: z.array(cosmosEventSchema).default([]),
   })
   .loose();
