@@ -22,6 +22,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 
 - [Why](#why)
 - [What it does](#what-it-does)
+- [Built for the Post-Quantum AI Agents track](#built-for-the-post-quantum-ai-agents-track)
 - [Who it is for](#who-it-is-for)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
@@ -47,6 +48,21 @@ QoreChain enforces agent permissions on chain: an owner links an agent key and a
 - **Seal.** Every observation and decision is stored as a content-addressed evidence record with the raw response, in a run directory that anyone can verify offline.
 
 The website performs the analysis in your browser against the public testnet REST API. The CLI does the same and can also run the signing steps (testnet only).
+
+## Built for the Post-Quantum AI Agents track
+
+QoreTrail is an autonomous agent with spending and access limits enforced on chain, plus the tooling to analyze, gate and prove those limits. Each requirement of the track maps to working, recorded behavior on the Diana testnet.
+
+| Track requirement | In QoreTrail | Evidence |
+| --- | --- | --- |
+| Autonomous agent | `agent autopilot` pays on a schedule with no human in the loop, re-reading the chain before every payment | Three scheduled payments paid, one gated payment never sent |
+| Scoped EVM window | `agent window open` and `close`; the analyzer reads the window and reports its remaining blocks, transactions, value and targets | A day-long native-only window opened and inspected |
+| Transaction, value, duration and target limits | Window: blocks, transactions, value including fees, targets. Spending rules: per payment, per UTC day, expiry, allowed tokens and EVM targets | Payments paid inside and refused over each limit, with the chain's reasons |
+| Smart-account spending rules | `agent link` attaches the rules; `agent plan`, `agent inspect` and `agent check` show the worst case and compare it with your policy | Native-lane and EVM-lane payments decided by the chain |
+| Authenticated messaging | `agent intent sign` and `agent intent verify`: ed25519-signed requests with the chain, account, key, recipient, amount, nonce and expiry | Forged, expired and replayed requests rejected |
+| Post-quantum signing | The owner signs with the hybrid secp256k1 and ML-DSA-87 scheme through the official QoreChain SDK | Every owner transaction in the recorded runs |
+
+All recorded runs are in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) and verify offline.
 
 ## Who it is for
 
