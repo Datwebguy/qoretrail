@@ -25,15 +25,35 @@ const client = (routes: Parameters<typeof fakeFetch>[0]) => {
 const req = { from: FROM, contract: T, payload: '{"a":1}' };
 
 describe("dry-run", () => {
-  it("only eth_call is ever sent; a write method is blocked structurally", async () => {
+  it("only read methods are sent (block lookup, then eth_call); a write method is blocked structurally", async () => {
     const { f, evm } = client({ "rpc:eth_call": rpcOk("0x") });
     await runDryRun(req, evm);
-    expect(f.calls.map((c) => (c.body as { method: string }).method)).toEqual(["eth_call"]);
+    expect(f.calls.map((c) => (c.body as { method: string }).method)).toEqual([
+      "eth_getBlockByNumber",
+      "eth_call",
+    ]);
     await expect(evm.call("eth_sendRawTransaction", ["0x00"])).rejects.toMatchObject({
       code: "WRITE_METHOD_BLOCKED",
     });
     await expect(evm.call("eth_sendTransaction", [{}])).rejects.toBeInstanceOf(QoretrailError);
-    expect(f.calls.length).toBe(1); // blocked methods never reached the network
+    expect(f.calls.length).toBe(2); // blocked methods never reached the network
+  });
+
+  it("pins a named block tag to the exact block number it simulated against", async () => {
+    const { f, evm } = client({
+      "rpc:eth_getBlockByNumber": rpcOk({ number: "0x10" }),
+      "rpc:eth_call": rpcOk("0x"),
+    });
+    const r = await runDryRun(req, evm);
+    expect(r.simulatedAt).toEqual({ requestedTag: "latest", blockNumber: "16", pinned: true });
+    expect((f.calls[1]!.body as { params: unknown[] }).params[1]).toBe("0x10");
+  });
+
+  it("records an unpinned simulation when the block cannot be read", async () => {
+    const { evm } = client({ "rpc:eth_call": rpcOk("0x") });
+    const r = await runDryRun(req, evm);
+    expect(r.simulatedAt.pinned).toBe(false);
+    expect(r.notes.join(" ")).toMatch(/could not be read/);
   });
 
   it("empty return is ambiguous, never success", async () => {

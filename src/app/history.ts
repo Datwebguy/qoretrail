@@ -8,7 +8,7 @@ import type { Report } from "../domain/report.js";
 export const historyEntrySchema = z.object({
   at: z.string(),
   command: z.string(),
-  mode: z.enum(["live", "fixture"]),
+  mode: z.enum(["live", "fixture", "simulation"]),
   network: z.string(),
   readiness: z.string().optional(),
   pass: z.number(),

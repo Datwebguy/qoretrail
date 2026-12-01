@@ -33,7 +33,8 @@
       "type": "string",
       "enum": [
         "live",
-        "fixture"
+        "fixture",
+        "simulation"
       ]
     },
     "network": {

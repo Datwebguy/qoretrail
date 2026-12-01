@@ -342,7 +342,8 @@ export async function cmdDryRun(
   }
   return buildReport({
     command: "dry-run",
-    mode: "live",
+    // eth_call executes nothing on chain: the report is a simulation, never a live execution.
+    mode: "simulation",
     version: packageVersion(),
     network: netOf(ctx, snap),
     readiness,

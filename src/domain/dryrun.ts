@@ -31,6 +31,8 @@ export interface DryRunRequest {
 export interface DryRunResult {
   kind: "simulation-only";
   request: DryRunRequest;
+  /** The exact block the simulation ran against. A named tag is pinned to a number first, so the block is recorded. */
+  simulatedAt: { requestedTag: string; blockNumber: string | null; pinned: boolean };
   outcome: DryRunOutcome;
   evidenceIds: string[];
   notes: string[];
@@ -103,11 +105,39 @@ export async function runRawDryRun(request: DryRunRequest, evm: EvmRpcClient): P
     throw new InputError("from/to must be 20-byte 0x addresses.");
   if (!/^(latest|earliest|pending|safe|finalized|0x[0-9a-fA-F]+)$/.test(request.blockTag))
     throw new InputError("block tag must be latest|earliest|safe|finalized|pending or 0x-hex.");
-  const r = await evm.call("eth_call", [
-    { from: request.from, to: request.to, data: request.data },
-    request.blockTag,
-  ]);
-  const base = { kind: "simulation-only" as const, request, evidenceIds: [r.evidenceId], notes: [...NOTES] };
+  // Pin a named tag (latest, safe, …) to a block number so the report says exactly which state was simulated.
+  let block = request.blockTag;
+  const preIds: string[] = [];
+  if (!request.blockTag.startsWith("0x")) {
+    const tag = request.blockTag === "latest" ? "latest" : request.blockTag;
+    const b = await evm.call("eth_getBlockByNumber", [tag, false]);
+    preIds.push(b.evidenceId);
+    const n =
+      b.status === "ok" && b.result && typeof b.result === "object"
+        ? (b.result as { number?: unknown }).number
+        : undefined;
+    if (typeof n === "string" && /^0x[0-9a-fA-F]+$/.test(n)) block = n;
+  }
+  const pinned = block.startsWith("0x");
+  const r = await evm.call("eth_call", [{ from: request.from, to: request.to, data: request.data }, block]);
+  const base = {
+    kind: "simulation-only" as const,
+    request,
+    simulatedAt: {
+      requestedTag: request.blockTag,
+      blockNumber: pinned ? BigInt(block).toString() : null,
+      pinned,
+    },
+    evidenceIds: [...preIds, r.evidenceId],
+    notes: [
+      ...NOTES,
+      ...(pinned
+        ? []
+        : [
+            `The block for tag "${request.blockTag}" could not be read; the simulation ran against the node's own view of that tag.`,
+          ]),
+    ],
+  };
   if (r.status === "unavailable") return { ...base, outcome: { kind: "unavailable", reason: r.reason } };
   if (r.status === "rpc-error") {
     const decoded = decodeRevertReason(r.data);

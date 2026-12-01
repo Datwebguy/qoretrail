@@ -37,7 +37,7 @@ export const reportSchema = z.object({
   generatedAt: z.string(),
   tool: z.object({ name: z.literal("qoretrail"), version: z.string() }),
   command: z.string(),
-  mode: z.enum(["live", "fixture"]),
+  mode: z.enum(["live", "fixture", "simulation"]),
   network: z.object({
     label: z.string(),
     alias: z.enum(["testnet", "mainnet", "custom"]),
@@ -149,7 +149,7 @@ export function networkSection(
 
 export function buildReport(args: {
   command: string;
-  mode: "live" | "fixture";
+  mode: "live" | "fixture" | "simulation";
   version: string;
   network: Report["network"];
   readiness?: Readiness | undefined;
