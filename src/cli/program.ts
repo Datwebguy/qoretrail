@@ -19,6 +19,7 @@ import { DEFAULT_HTTP, type HttpOptions } from "../core/http.js";
 import { redact } from "../core/redact.js";
 import { packageVersion } from "../core/version.js";
 import { resolveNetwork } from "../domain/networks.js";
+import { TransportEvidence } from "../evidence/transport.js";
 import { exitCodeForError, type Report } from "../domain/report.js";
 
 export interface CliIo {
@@ -78,6 +79,13 @@ function makeCtx(g: GlobalOpts): Ctx {
     maxResponseBytes: envInt("QORETRAIL_MAX_RESPONSE_BYTES", DEFAULT_HTTP.maxResponseBytes),
     retryDelayMs: io.fetchImpl ? 0 : (DEFAULT_HTTP.retryDelayMs ?? 300),
     ...(io.fetchImpl ? { fetchImpl: io.fetchImpl } : {}),
+    // Evidence v2 (Phase 2): in-memory only; not yet rendered or written to disk.
+    // Chain ids here are the configured network, not yet bound to a verified identity record (Phase 3, F1).
+    sink: new TransportEvidence({
+      network: { label: network.label, cosmosChainId: network.cosmosChainId, evmChainId: network.evmChainId },
+      clientVersion: packageVersion(),
+      transport: io.fetchImpl ? "fixture" : "network",
+    }),
   };
   return { network, http, ...(g.strict ? { strict: true } : {}), ...(io.now ? { now: io.now } : {}) };
 }

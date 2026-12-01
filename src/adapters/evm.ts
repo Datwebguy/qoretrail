@@ -1,6 +1,20 @@
 import { QoretrailError } from "../core/errors.js";
 import { requestJson, type HttpOptions } from "../core/http.js";
 import type { EvidenceLog } from "../core/evidence.js";
+import type { CallKind } from "../evidence/transport.js";
+
+/** Evidence class driver per method. Re-execution (traces, eth_call) is simulation, never an observation. */
+export function callKindFor(method: string): CallKind {
+  if (
+    method === "eth_call" ||
+    method === "debug_traceCall" ||
+    method === "debug_traceTransaction" ||
+    method === "trace_transaction"
+  )
+    return "simulation";
+  if (method === "eth_getTransactionByHash" || method === "eth_getTransactionReceipt") return "committed";
+  return "head";
+}
 
 /**
  * Structural no-broadcast guarantee: only these JSON-RPC methods can ever be sent.
@@ -51,6 +65,7 @@ export class EvmRpcClient {
       method: "POST",
       jsonBody: { jsonrpc: "2.0", id: 1, method, params },
       requestSummary: { method },
+      callKind: callKindFor(method),
     });
     if (r.kind === "unavailable")
       return { status: "unavailable", reason: `${r.reason}: ${r.message}`, evidenceId: r.evidenceId };

@@ -1,6 +1,7 @@
 import { QoretrailError } from "./errors.js";
 import { digest, type EvidenceLog } from "./evidence.js";
 import { redactUrl } from "./redact.js";
+import type { CallKind, TransportEvidence, TransportOutcome } from "../evidence/transport.js";
 
 export interface HttpOptions {
   timeoutMs: number;
@@ -11,6 +12,8 @@ export interface HttpOptions {
   now?: () => Date;
   /** ms to wait between retries (tests set 0) */
   retryDelayMs?: number;
+  /** Evidence v2 sink. When set, every attempt (including retried and failed ones) becomes a sealed record. */
+  sink?: TransportEvidence;
 }
 
 export const DEFAULT_HTTP: HttpOptions = {
@@ -21,20 +24,21 @@ export const DEFAULT_HTTP: HttpOptions = {
 };
 
 export type HttpResult =
-  | { kind: "ok"; status: number; body: unknown; evidenceId: string }
-  | { kind: "http-error"; status: number; body: unknown; evidenceId: string }
+  | { kind: "ok"; status: number; body: unknown; evidenceId: string; recordId?: string }
+  | { kind: "http-error"; status: number; body: unknown; evidenceId: string; recordId?: string }
   | {
       kind: "unavailable";
       reason: "timeout" | "network-error" | "bad-json" | "too-large";
       message: string;
       evidenceId: string;
+      recordId?: string;
     };
 
 const RETRYABLE = new Set([429, 502, 503, 504]);
 
-async function readBounded(res: Response, max: number): Promise<string | "too-large"> {
+async function readBounded(res: Response, max: number): Promise<Uint8Array | "too-large"> {
   const reader = res.body?.getReader();
-  if (!reader) return await res.text();
+  if (!reader) return new Uint8Array(await res.arrayBuffer());
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -47,7 +51,7 @@ async function readBounded(res: Response, max: number): Promise<string | "too-la
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
 
 /**
@@ -65,13 +69,38 @@ export async function requestJson(
     method?: "GET" | "POST";
     jsonBody?: unknown;
     requestSummary?: Record<string, unknown>;
+    /** Evidence class driver (default "head"). */
+    callKind?: CallKind;
   },
 ): Promise<HttpResult> {
+  if (opts.sink && opts.sink.opts.transport === "network" && opts.fetchImpl)
+    throw new QoretrailError(
+      "INTERNAL",
+      'an injected fetch cannot produce network-class evidence; use transport "fixture"',
+    );
   const f = opts.fetchImpl ?? fetch;
   const now = opts.now ?? (() => new Date());
   const url = req.baseUrl.replace(/\/+$/, "") + req.route;
   const method = req.method ?? "GET";
   let attempt = 0;
+  const observe = (observedAt: string, outcome: TransportOutcome, willRetry: boolean): string | undefined =>
+    opts.sink?.observe({
+      sourceKind: req.sourceType === "evm-rpc" ? "evm-jsonrpc" : req.sourceType,
+      baseUrl: req.baseUrl,
+      route: req.route,
+      httpMethod: method,
+      operation:
+        req.sourceType === "evm-rpc"
+          ? String((req.jsonBody as { method?: unknown } | undefined)?.method ?? "")
+          : req.route,
+      ...(req.jsonBody !== undefined ? { requestBody: req.jsonBody } : {}),
+      callKind: req.callKind ?? "head",
+      attempt,
+      willRetry,
+      observedAt,
+      outcome,
+    }).id;
+  const rid = (id: string | undefined) => (id ? { recordId: id } : {});
   for (;;) {
     attempt++;
     const observedAt = now().toISOString();
@@ -93,17 +122,32 @@ export async function requestJson(
         signal: AbortSignal.timeout(opts.timeoutMs),
         redirect: "error",
       });
-      const text = await readBounded(res, opts.maxResponseBytes);
-      if (text === "too-large") {
+      const bytes = await readBounded(res, opts.maxResponseBytes);
+      if (bytes === "too-large") {
+        const recordId = observe(
+          observedAt,
+          { kind: "too_large", status: res.status, limitBytes: opts.maxResponseBytes },
+          false,
+        );
         const ev = evidence.add({ ...base, outcome: "too-large" });
         return {
           kind: "unavailable",
           reason: "too-large",
           message: `response exceeded ${opts.maxResponseBytes} bytes`,
           evidenceId: ev.id,
+          ...rid(recordId),
         };
       }
-      if (RETRYABLE.has(res.status) && attempt <= opts.maxRetries) {
+      const text = Buffer.from(bytes).toString("utf8");
+      const headers: Record<string, string> = {};
+      res.headers.forEach((v, k) => (headers[k] = v));
+      const willRetry = RETRYABLE.has(res.status) && attempt <= opts.maxRetries;
+      const recordId = observe(
+        observedAt,
+        { kind: "response", status: res.status, body: bytes, headers },
+        willRetry,
+      );
+      if (willRetry) {
         await new Promise((r) => setTimeout(r, (opts.retryDelayMs ?? 300) * attempt));
         continue;
       }
@@ -122,6 +166,7 @@ export async function requestJson(
           reason: "bad-json",
           message: `HTTP ${res.status} with non-JSON body`,
           evidenceId: ev.id,
+          ...rid(recordId),
         };
       }
       const ev = evidence.add({
@@ -131,11 +176,21 @@ export async function requestJson(
         rawExcerpt: text.slice(0, 2000),
       });
       return res.ok
-        ? { kind: "ok", status: res.status, body, evidenceId: ev.id }
-        : { kind: "http-error", status: res.status, body, evidenceId: ev.id };
+        ? { kind: "ok", status: res.status, body, evidenceId: ev.id, ...rid(recordId) }
+        : { kind: "http-error", status: res.status, body, evidenceId: ev.id, ...rid(recordId) };
     } catch (err) {
+      if (err instanceof QoretrailError) throw err;
       const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-      if (attempt <= opts.maxRetries) {
+      const willRetry = attempt <= opts.maxRetries;
+      const recordId = observe(
+        now().toISOString(),
+        {
+          kind: isTimeout ? "timeout" : "network_error",
+          message: err instanceof Error ? err.message : String(err),
+        },
+        willRetry,
+      );
+      if (willRetry) {
         await new Promise((r) => setTimeout(r, (opts.retryDelayMs ?? 300) * attempt));
         continue;
       }
@@ -146,6 +201,7 @@ export async function requestJson(
         reason,
         message: err instanceof Error ? err.message : String(err),
         evidenceId: ev.id,
+        ...rid(recordId),
       };
     }
   }

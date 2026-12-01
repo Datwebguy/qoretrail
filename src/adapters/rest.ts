@@ -1,6 +1,7 @@
 import type { ZodType } from "zod";
 import { requestJson, type HttpOptions } from "../core/http.js";
 import type { EvidenceLog } from "../core/evidence.js";
+import type { CallKind } from "../evidence/transport.js";
 import {
   circuitDisableListSchema,
   cosmosTxByHashSchema,
@@ -28,11 +29,12 @@ export class RestClient {
     private readonly http: HttpOptions,
   ) {}
 
-  private async get<T>(route: string, schema: ZodType<T>): Promise<Observed<T>> {
+  private async get<T>(route: string, schema: ZodType<T>, callKind: CallKind = "head"): Promise<Observed<T>> {
     const r = await requestJson(this.evidence, this.http, {
       sourceType: "rest",
       baseUrl: this.baseUrl,
       route,
+      callKind,
     });
     if (r.kind === "unavailable")
       return { status: "unavailable", reason: `${r.reason}: ${r.message}`, evidenceId: r.evidenceId };
@@ -83,11 +85,15 @@ export class RestClient {
   }
   /** Cosmos tx by (uppercase hex) hash. HTTP 404/500 "not found" is returned as http-error. */
   cosmosTx(hash: string) {
-    return this.get(`/cosmos/tx/v1beta1/txs/${encodeURIComponent(hash)}`, cosmosTxByHashSchema);
+    return this.get(`/cosmos/tx/v1beta1/txs/${encodeURIComponent(hash)}`, cosmosTxByHashSchema, "committed");
   }
   /** Find the Cosmos tx that carried an EVM tx, via its `ethereum_tx.ethereumTxHash` event attribute (verified live). */
   cosmosTxByEthHash(ethHash: string) {
     const q = encodeURIComponent(`ethereum_tx.ethereumTxHash='${ethHash}'`);
-    return this.get(`/cosmos/tx/v1beta1/txs?query=${q}&pagination.limit=2`, cosmosTxSearchSchema);
+    return this.get(
+      `/cosmos/tx/v1beta1/txs?query=${q}&pagination.limit=2`,
+      cosmosTxSearchSchema,
+      "committed",
+    );
   }
 }
