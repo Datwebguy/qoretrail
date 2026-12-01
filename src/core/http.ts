@@ -130,6 +130,7 @@ export async function requestJson(
           false,
         );
         const ev = evidence.add({ ...base, outcome: "too-large" });
+        if (recordId) opts.sink?.alias(evidence, ev.id, recordId);
         return {
           kind: "unavailable",
           reason: "too-large",
@@ -161,6 +162,7 @@ export async function requestJson(
           responseDigest: digest(text),
           rawExcerpt: text.slice(0, 300),
         });
+        if (recordId) opts.sink?.alias(evidence, ev.id, recordId);
         return {
           kind: "unavailable",
           reason: "bad-json",
@@ -175,6 +177,7 @@ export async function requestJson(
         responseDigest: digest(text),
         rawExcerpt: text.slice(0, 2000),
       });
+      if (recordId) opts.sink?.alias(evidence, ev.id, recordId);
       return res.ok
         ? { kind: "ok", status: res.status, body, evidenceId: ev.id, ...rid(recordId) }
         : { kind: "http-error", status: res.status, body, evidenceId: ev.id, ...rid(recordId) };
@@ -196,6 +199,7 @@ export async function requestJson(
       }
       const reason = isTimeout ? "timeout" : "network-error";
       const ev = evidence.add({ ...base, outcome: reason });
+      if (recordId) opts.sink?.alias(evidence, ev.id, recordId);
       return {
         kind: "unavailable",
         reason,

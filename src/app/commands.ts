@@ -162,6 +162,17 @@ export async function cmdTargets(
       detail: "Read live from x/crossvm params; never from a bundled list.",
       evidenceIds: [p.evidenceId],
     });
+    const otherVm = rows.filter((r) => r.vm !== "cosmwasm");
+    if (otherVm.length > 0)
+      findings.push({
+        code: "TARGET_VM_UNSUPPORTED",
+        status: "unsupported",
+        severity: "low",
+        required: false,
+        title: `${otherVm.length} target(s) on a VM QoreTrail does not check`,
+        detail: `${[...new Set(otherVm.map((r) => r.vm))].join(", ")}: listed as read from chain, but QoreTrail verifies only CosmWasm targets in this version. Their state is unknown (unsupported), not assumed valid.`,
+        evidenceIds: [p.evidenceId],
+      });
     for (const r of rows.filter((x) => x.pinMatches === false)) {
       findings.push({
         code: "TARGET_PIN_MATCH",

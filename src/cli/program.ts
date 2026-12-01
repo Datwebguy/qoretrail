@@ -20,6 +20,9 @@ import { redact } from "../core/redact.js";
 import { packageVersion } from "../core/version.js";
 import { resolveNetwork } from "../domain/networks.js";
 import { TransportEvidence } from "../evidence/transport.js";
+import { sealFindings } from "../evidence/findings.js";
+import { RunWriter } from "../evidence/run-dir.js";
+import { randomBytes } from "node:crypto";
 import { exitCodeForError, type Report } from "../domain/report.js";
 
 export interface CliIo {
@@ -45,7 +48,11 @@ interface GlobalOpts {
   strict?: boolean;
   node?: string;
   allowIdentityOverride?: boolean;
+  evidenceDir?: string;
 }
+
+/** One CLI invocation runs one command, so one evidence session per process. */
+let session: { sink: TransportEvidence; writer?: RunWriter } | undefined;
 
 const int =
   (name: string, min: number, max: number) =>
@@ -81,16 +88,69 @@ function makeCtx(g: GlobalOpts): Ctx {
     ...(io.fetchImpl ? { fetchImpl: io.fetchImpl } : {}),
     // Evidence v2 (Phase 2): in-memory only; not yet rendered or written to disk.
     // Chain ids here are the configured network, not yet bound to a verified identity record (Phase 3, F1).
-    sink: new TransportEvidence({
-      network: { label: network.label, cosmosChainId: network.cosmosChainId, evmChainId: network.evmChainId },
-      clientVersion: packageVersion(),
-      transport: io.fetchImpl ? "fixture" : "network",
-    }),
+    sink: newSession(g, network),
   };
   return { network, http, ...(g.strict ? { strict: true } : {}), ...(io.now ? { now: io.now } : {}) };
 }
 
+function newSession(
+  g: GlobalOpts,
+  network: { label: string; cosmosChainId: string; evmChainId: number; alias?: string },
+) {
+  const now = io.now ?? (() => new Date());
+  const transport = io.fetchImpl ? ("fixture" as const) : ("network" as const);
+  // Opt-in: persist the run (raw bytes, records, manifest). Off by default; nothing is written otherwise.
+  const writer = g.evidenceDir
+    ? new RunWriter(
+        g.evidenceDir,
+        `${now().toISOString().replace(/[-:.]/g, "").replace("T", "-").slice(0, 15)}-${randomBytes(4).toString("hex")}`,
+        {
+          tool: "qoretrail",
+          version: packageVersion(),
+          network: network.label,
+          transport,
+          startedAt: now().toISOString(),
+        },
+      )
+    : undefined;
+  const sink = new TransportEvidence({
+    network: { label: network.label, cosmosChainId: network.cosmosChainId, evmChainId: network.evmChainId },
+    clientVersion: packageVersion(),
+    transport,
+    ...(writer ? { writer } : {}),
+    ...(io.now ? { now: io.now } : {}),
+  });
+  session = { sink, ...(writer ? { writer } : {}) };
+  return sink;
+}
+
+/**
+ * Seals findings and closes the run. Findings are sealed only when the whole run used one command
+ * log: legacy ids (E1, E2, …) restart per log, and a wrong premise link is worse than none.
+ */
+function finishSession(reports: Report[]): void {
+  if (!session) return;
+  const now = (io.now ?? (() => new Date()))();
+  const single = reports.length === 1 && session.sink.logCount() <= 1;
+  const recs = single ? sealFindings(session.sink, reports[0]!.findings, now) : [];
+  if (session.writer) {
+    session.writer.close({
+      command: reports.map((r) => r.command).join("+"),
+      readiness: reports[0]?.readiness ?? null,
+      records: session.sink.store.allRecords().length,
+      findingRecords: recs.map((r) => r.id),
+      ...(single
+        ? {}
+        : { findingsNotSealed: "run combines several commands; per-command sealing arrives with report v2" }),
+      finishedAt: now.toISOString(),
+    });
+    io.err(`evidence run written: ${session.writer.dir}\n`);
+  }
+  session = undefined;
+}
+
 function emit(report: Report, g: GlobalOpts): void {
+  finishSession([report]);
   if (g.history) appendHistory(g.history, report);
   if (g.verbose)
     for (const e of report.evidence)
@@ -134,6 +194,10 @@ async function main(argv: string[]): Promise<void> {
     )
     .option("--strict", "treat warnings as failures (exit 1)")
     .option(
+      "--evidence-dir <dir>",
+      "save this run's evidence (full raw responses, sealed records, manifest) under <dir>/runs/<run id>",
+    )
+    .option(
       "--allow-identity-override",
       "downgrade a chain-identity mismatch to a warning (custom networks only)",
     )
@@ -164,6 +228,7 @@ async function main(argv: string[]): Promise<void> {
             `${t.vm.padEnd(9)} ${t.address}${t.pin ? `  pin code_id=${t.pin.code_id} history_len=${t.pin.history_len}` : "  (no pin)"}${t.pinMatches === undefined ? "" : t.pinMatches === true ? "  pin OK" : t.pinMatches === false ? `  PIN MISMATCH (live ${t.liveCodeId})` : "  pin unverified"}\n`,
           );
       }
+      finishSession([report]);
       exitCode = report.summary.exitCode;
     });
 
@@ -224,6 +289,7 @@ async function main(argv: string[]): Promise<void> {
           `${renderText(report)}\n\nCALLDATA ONLY — not a transaction.\nto:   ${enc.to}\ndata: ${enc.data}\n`,
         );
       }
+      finishSession([report]);
       exitCode = report.summary.exitCode;
     });
 
@@ -307,11 +373,14 @@ async function main(argv: string[]): Promise<void> {
     .action(async (o: { format: string; out?: string; contract?: string; withTests?: boolean }) => {
       if (o.format !== "json" && o.format !== "html") throw new InputError("--format must be json or html.");
       const ctx = makeCtx(g());
+      const parts: Report[] = [];
       let report = o.contract
         ? await cmdCheck(ctx, { targetVm: 1, target: o.contract })
         : await cmdStatus(ctx);
+      parts.push(report);
       if (o.withTests) {
         const t = await cmdTest(ctx, {});
+        parts.push(t);
         report = {
           ...report,
           command: `${report.command}+test`,
@@ -333,6 +402,8 @@ async function main(argv: string[]): Promise<void> {
       const body = o.format === "html" ? renderHtml(report) : JSON.stringify(report, null, 2) + "\n";
       if (o.out) writeFileSync(o.out, body, "utf8");
       else io.out(body);
+      // Merged findings come from several logs; finishSession seals only single-command runs.
+      finishSession(parts);
       io.err(`report: ${report.readiness ?? "n/a"} (exit ${report.summary.exitCode})\n`);
       exitCode = report.summary.exitCode;
     });
@@ -358,6 +429,12 @@ async function main(argv: string[]): Promise<void> {
           appendHistory(g().history as string, r);
       const history = g().history ? readHistory(g().history as string) : undefined;
       writeFileSync(o.out, renderDashboard({ status, targets, tests, transaction, history }), "utf8");
+      finishSession([
+        status,
+        targets.report,
+        ...(tests ? [tests] : []),
+        ...(transaction ? [transaction] : []),
+      ]);
       io.err(`dashboard: ${status.readiness ?? "n/a"} -> ${o.out}\n`);
       exitCode = status.summary.exitCode;
     });

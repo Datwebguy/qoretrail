@@ -14,6 +14,7 @@ All commands are read-only. `--json` prints the versioned report ([schema](repor
 | `--retries <0-5>` | Bounded retries for idempotent reads (default 2) |
 | `--strict` | Treat warnings as failures |
 | `--history <file.jsonl>` | Append a one-line run summary to a local history file (summary counts only) |
+| `--evidence-dir <dir>` | Save this run under `<dir>/runs/<run id>/`: full raw responses, sealed evidence records (request records and finding records) and a SHA-256 manifest. Off by default; nothing is written without it. A run with no `run-end.json` was interrupted and is incomplete. |
 | `--verbose` | Print every evidence record to stderr |
 | `--allow-identity-override` | Downgrade a chain-identity mismatch to a warning (custom networks) |
 

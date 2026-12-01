@@ -92,7 +92,38 @@ export interface TransportEvidenceOptions {
 export class TransportEvidence {
   readonly store = new EvidenceStore();
   private readonly mem = new Map<string, Uint8Array>();
+  /** Legacy ids are numbered per command log, so links are kept per log. */
+  private readonly legacy = new WeakMap<object, Map<string, string>>();
+  private lastLog: object | undefined;
+  private logs = 0;
   constructor(readonly opts: TransportEvidenceOptions) {}
+
+  /** Links a legacy per-run evidence id (E1, E2, …) to the sealed record of the same attempt. */
+  alias(log: object, legacyId: string, recordId: string): void {
+    let m = this.legacy.get(log);
+    if (!m) {
+      this.legacy.set(log, (m = new Map()));
+      this.logs++;
+    }
+    if (m.has(legacyId) && m.get(legacyId) !== recordId)
+      throw new Error(`legacy evidence id ${legacyId} already linked to another record`);
+    m.set(legacyId, recordId);
+    this.lastLog = log;
+  }
+  /** Number of distinct command logs that recorded through this sink. */
+  logCount(): number {
+    return this.logs;
+  }
+  /** Resolves a legacy id in the given log (default: the log used most recently). */
+  recordFor(legacyId: string, log: object | undefined = this.lastLog): string | undefined {
+    return log ? this.legacy.get(log)?.get(legacyId) : undefined;
+  }
+  /** Adds an already sealed record (derived findings) and writes it to the run, if any. */
+  add(rec: EvidenceRecord): EvidenceRecord {
+    const stored = this.store.addRecord(rec);
+    this.opts.writer?.appendRecord(stored);
+    return stored;
+  }
 
   /** Raw bytes for a record when kept in memory (no run writer). */
   rawBytes(sha256: string): Uint8Array | undefined {
