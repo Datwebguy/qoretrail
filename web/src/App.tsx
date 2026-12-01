@@ -947,6 +947,20 @@ function Proof() {
             record in the repository.
           </span>
         </div>
+        <div className="mb-4 grid grid-cols-3 overflow-hidden rounded-2xl border border-line bg-white/70 text-center">
+          {(
+            [
+              [String(proof.payments.length), "decisions by the chain"],
+              [String(proof.payments.filter((x) => x.outcome !== "paid").length), "refused over the limits"],
+              [String(proof.runsVerified), "sealed runs, all verified"],
+            ] as const
+          ).map(([n, l], i) => (
+            <div key={l} className={`px-3 py-4 ${i ? "border-l border-line" : ""}`}>
+              <div className="font-mono text-[26px] text-fg">{n}</div>
+              <div className="mt-0.5 text-[12.5px] text-faint">{l}</div>
+            </div>
+          ))}
+        </div>
         <div className="edge glass overflow-hidden rounded-2xl">
           <div className="scroll-x overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left">

@@ -26,6 +26,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Use it from your AI agent](#use-it-from-your-ai-agent)
 - [Who it is for](#who-it-is-for)
 - [Architecture](#architecture)
+- [Try it in 30 seconds](#try-it-in-30-seconds)
 - [Quick start](#quick-start)
 - [Proof run](#proof-run)
 - [Authenticated messaging](#authenticated-messaging)
@@ -115,6 +116,14 @@ flowchart LR
 ```
 
 The analyzer has no dependencies and no I/O, so the website and the CLI run the same code. Reads go through a recording layer that keeps the status, bytes and SHA-256 of every response, including failures. Only an HTTP 404 on the rules and key routes means "nothing stored"; any other failure is an error, never "no limits".
+
+## Try it in 30 seconds
+
+No install, no wallet:
+
+1. Open [qoretrail.vercel.app](https://qoretrail.vercel.app) and press **Try the demo agent**. The page reads the testnet from your browser and shows the most the demo agent could move.
+2. Scroll to **Verify a request** and press **Check a sample request** to see a forged request refused.
+3. Run the offline check on the recorded evidence: `node dist/cli/main.js evidence verify evidence/diana-2026-12-01` (after `npm ci && npm run build`).
 
 ## Quick start
 
