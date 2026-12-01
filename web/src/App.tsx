@@ -4,6 +4,8 @@ import type { AgentAnalysis, AnalysisFinding, KeyAnalysis } from "../../src/agen
 import { denomName, fmtCap, qor, shortHex, utc } from "./lib/format.ts";
 import { ADDRESS, REST, analyzeLive, latestHeight, type LiveResult } from "./lib/live.ts";
 import { MemoryNonceStore, verifyIntent, type IntentVerdict } from "../../src/agent/intent.ts";
+import { checkPolicy, parseQor, type Policy } from "../../src/agent/policy.ts";
+import { analyzeAgent } from "../../src/agent/analyze.ts";
 import proof from "./proof.json";
 
 const nonces = new MemoryNonceStore();
@@ -112,6 +114,7 @@ function Nav({ height }: { height: string | null }) {
           {(
             [
               ["analyze", "Analyze"],
+              ["plan", "Plan"],
               ["proof", "Proof run"],
               ["verify", "Verify a request"],
               ["how", "How it works"],
@@ -263,8 +266,9 @@ function Hero({
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-dim">
-              Paste any QoreChain account. QoreTrail reads its agent keys, spending rules and EVM window from
-              the chain and works out the real worst case, then the chain proves it.
+              Agents that hold a spending key are easy to misconfigure. Paste a QoreChain account to see what
+              its agent keys can really do, check that against your own policy, and plan safe limits before
+              you link anything. Every number is read from the chain.
             </p>
           </Reveal>
           <Reveal delay={0.15}>
@@ -481,6 +485,7 @@ function Results({ r }: { r: LiveResult }) {
       {a.keys.map((k) => (
         <KeyCard key={k.pubkeyHex} k={k} />
       ))}
+      <PolicyPanel a={a} />
       {a.window && (
         <div className="edge glass rounded-2xl px-5 py-4 text-[13.5px] text-dim sm:px-6">
           <span className="text-fg">EVM window: </span>
@@ -585,6 +590,225 @@ function Analyzer() {
         </AnimatePresence>
       </section>
     </>
+  );
+}
+
+/* ---------- policy check (inside results) ---------- */
+function NumField({
+  label,
+  value,
+  set,
+  unit,
+}: {
+  label: string;
+  value: string;
+  set: (v: string) => void;
+  unit: string;
+}) {
+  return (
+    <label className="grid gap-1.5 text-[12.5px] text-faint">
+      {label}
+      <span className="flex items-center gap-2 rounded-lg border border-line-2 bg-black/20 px-3 py-2 focus-within:border-violet/50">
+        <input
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          inputMode="decimal"
+          className="w-full min-w-0 bg-transparent font-mono text-[13px] text-fg outline-none"
+        />
+        <span className="text-faint">{unit}</span>
+      </span>
+    </label>
+  );
+}
+
+function PolicyPanel({ a }: { a: AgentAnalysis }) {
+  const [perTx, setPerTx] = useState("1");
+  const [daily, setDaily] = useState("3");
+  const [days, setDays] = useState("7");
+  const policy: Policy = {};
+  const bad: string[] = [];
+  if (perTx.trim())
+    parseQor(perTx) === null ? bad.push("per payment") : (policy.maxPerPaymentQor = perTx.trim());
+  if (daily.trim()) parseQor(daily) === null ? bad.push("per day") : (policy.maxPerDayQor = daily.trim());
+  if (days.trim())
+    Number.isFinite(Number(days)) && Number(days) >= 0
+      ? (policy.maxExpiryDays = Number(days))
+      : bad.push("expiry");
+  const result = bad.length ? null : checkPolicy(a, policy, new Date());
+  const json = JSON.stringify(policy, null, 2);
+  return (
+    <div className="edge glass rounded-2xl p-5 sm:p-6">
+      <div className="fig mb-1">Check it against your policy</div>
+      <p className="mb-4 text-[13.5px] leading-relaxed text-dim">
+        Say what you intend the agent to be able to do. QoreTrail compares that with what the chain actually
+        enforces, and fails loudly when they differ.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <NumField label="Most per payment" value={perTx} set={setPerTx} unit="QOR" />
+        <NumField label="Most per UTC day" value={daily} set={setDaily} unit="QOR" />
+        <NumField label="Furthest expiry" value={days} set={setDays} unit="days" />
+      </div>
+      <div className="mt-4">
+        {bad.length > 0 ? (
+          <p className="text-[13.5px] text-warn">
+            Fix the {bad.join(", ")} value: use a number with at most 6 decimals.
+          </p>
+        ) : result && result.ok ? (
+          <div className="flex items-center gap-3">
+            <Badge cls="text-ok bg-ok/10">Within policy</Badge>
+            <span className="text-[13.5px] text-dim">
+              {result.checked.length} rules checked against the live rules.
+            </span>
+          </div>
+        ) : (
+          result && (
+            <div>
+              <Badge cls="text-bad bg-bad/10">Policy violated</Badge>
+              <ul className="mt-3 grid gap-1.5 text-[13.5px] text-dim">
+                {result.violations.map((x, i) => (
+                  <li key={i} className="grid grid-cols-[14px_1fr] gap-2">
+                    <span className="mt-[9px] size-1.5 rounded-full bg-bad/80" />
+                    <span>
+                      <span className="text-fg">{x.key ?? "Account"}:</span> {x.text}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        )}
+      </div>
+      <details className="mt-4">
+        <summary className="cursor-pointer text-[12.5px] text-faint">Run the same check in CI</summary>
+        <pre className="scroll-x mt-3 overflow-x-auto rounded-lg border border-line-2 bg-black/20 p-3 font-mono text-[12px] leading-relaxed text-dim">{`# policy.json\n${json}\n\nqoretrail agent check ${shortHex(a.address, 12, 6)} --policy policy.json   # exits 1 on any violation`}</pre>
+      </details>
+    </div>
+  );
+}
+
+/* ---------- plan before you link ---------- */
+function Planner() {
+  const [perTx, setPerTx] = useState("1");
+  const [daily, setDaily] = useState("3");
+  const [hours, setHours] = useState("24");
+  const a = parseQor(perTx),
+    d = parseQor(daily),
+    h = Number(hours);
+  const ok = a !== null && d !== null && Number.isFinite(h) && h > 0 && h <= 720;
+  let worst: AgentAnalysis["keys"][number] | null = null;
+  if (ok) {
+    const now = new Date();
+    worst =
+      analyzeAgent(
+        {
+          address: "(proposed)",
+          observedAt: now.toISOString(),
+          accountRules: [
+            {
+              id: "proposed",
+              enabled: true,
+              perTxLimit: a,
+              dailyLimit: d,
+              allowedDenoms: ["uqor"],
+              allowedEvmCalls: [],
+              denomLimits: [],
+            },
+          ],
+          keyRules: [],
+          keys: [
+            {
+              scheme: "ed25519",
+              pubkeyHex: "00".repeat(32),
+              permissions: ["send"],
+              expiryUnix: BigInt(Math.floor(now.getTime() / 1000 + h * 3600)),
+              label: "proposed",
+              revoked: false,
+              hasSpendRule: false,
+            },
+          ],
+          window: null,
+          permissionSchema: null,
+        },
+        now,
+      ).keys[0] ?? null;
+  }
+  const cap = worst?.denoms[0];
+  return (
+    <section id="plan" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
+      <SectionHead
+        fig="Plan before you link"
+        title="Know the worst case before you sign anything."
+        sub="Try limits and a lifetime. This is computed in your browser from the rules' semantics; nothing is sent. The CLI does the same with agent plan, then agent link applies them."
+      />
+      <Reveal>
+        <div className="edge glass grid gap-6 rounded-2xl p-5 sm:p-6 lg:grid-cols-[1fr_1.2fr]">
+          <div className="grid gap-3">
+            <NumField label="Limit per payment" value={perTx} set={setPerTx} unit="QOR" />
+            <NumField label="Limit per UTC day" value={daily} set={setDaily} unit="QOR" />
+            <NumField label="Key lifetime" value={hours} set={setHours} unit="hours" />
+          </div>
+          <div className="grid content-center gap-3">
+            {cap && worst ? (
+              <>
+                <div className="text-[12.5px] text-faint">
+                  If the agent is fully hijacked, it can move at most
+                </div>
+                <div className="font-mono text-[34px] leading-none tracking-tight">
+                  {fmtCap("uqor", cap.untilExpiry)}
+                </div>
+                <div className="text-[13.5px] text-dim">
+                  over {worst.utcDaysUntilExpiry} UTC day{worst.utcDaysUntilExpiry === 1 ? "" : "s"}, at{" "}
+                  {fmtCap("uqor", cap.perTx)} per payment and {fmtCap("uqor", cap.daily)} per day. It counts
+                  every remaining UTC day at the full daily cap.
+                </div>
+                <pre className="scroll-x overflow-x-auto rounded-lg border border-line-2 bg-black/20 p-3 font-mono text-[12px] text-dim">{`qoretrail agent link --per-tx ${perTx} --daily ${daily} --hours ${hours}`}</pre>
+              </>
+            ) : (
+              <p className="text-[13.5px] text-warn">
+                Enter QOR amounts (up to 6 decimals) and a lifetime of 1 to 720 hours.
+              </p>
+            )}
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ---------- why ---------- */
+function Why() {
+  const items = [
+    [
+      "Before you fund an agent",
+      "Run its limits through the analyzer. See the real worst case, in tokens, not a guess. Fix a missing daily limit or an expiry that is months away before it costs anything.",
+    ],
+    [
+      "While an agent runs",
+      "Check the live account against your written policy in CI. If a rule is replaced or loosened later, the check fails the same day.",
+    ],
+    [
+      "When you must show someone",
+      "Hand over sealed evidence: the chain's own accept and refuse decisions, verifiable offline by anyone, with the transaction links.",
+    ],
+  ] as const;
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <SectionHead
+        fig="Why use it"
+        title="Agent permissions are easy to get wrong."
+        sub="A zero means no limit, a per-token entry replaces the rule-level limits, and rules are replaced as a whole. QoreTrail turns that into one answer you can act on."
+      />
+      <div className="grid gap-4 md:grid-cols-3">
+        {items.map(([t, d], i) => (
+          <Reveal key={t} delay={i * 0.06}>
+            <div className="edge glass h-full rounded-2xl p-6">
+              <div className="text-[17px] font-medium">{t}</div>
+              <p className="mt-2 text-[14px] leading-relaxed text-dim">{d}</p>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -841,6 +1065,8 @@ export default function App() {
       <Nav height={height} />
       <main className="overflow-x-clip">
         <Analyzer />
+        <Why />
+        <Planner />
         <Proof />
         <VerifyRequest />
         <How />

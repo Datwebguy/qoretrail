@@ -12,6 +12,7 @@ import {
   type NonceStore,
   type SignedIntent,
 } from "../agent/intent.js";
+import { checkPolicy, parseQor, validatePolicy } from "../agent/policy.js";
 import { readTxRecorded, sealPayment } from "../agent/payments.js";
 import { renderAnalysis } from "../agent/render.js";
 import {
@@ -319,6 +320,100 @@ async function main(argv: string[]): Promise<void> {
           : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
       );
       exitCode = r.code === 0 ? 0 : 1;
+    });
+
+  agent
+    .command("check")
+    .description("check an account against your policy file; exits 1 on any violation (for CI)")
+    .argument("<address>", "account address")
+    .requiredOption("--policy <file>", "policy JSON file")
+    .action(async (address: string, o: { policy: string }) => {
+      const ctx = makeCtx(g(), false);
+      const parsed = validatePolicy(JSON.parse(readFileSync(o.policy, "utf8")));
+      if (parsed.errors.length) throw new InputError(`policy: ${parsed.errors.join("; ")}`);
+      const now = ctx.now ?? (() => new Date());
+      const read = await readAgentSnapshot({
+        rest: ctx.network.rest,
+        address,
+        sink: ctx.sink,
+        now,
+        ...(ctx.fetchImpl ? { fetchImpl: ctx.fetchImpl } : {}),
+      });
+      const result = checkPolicy(analyzeAgent(read.snapshot, now()), parsed.policy, now());
+      if (g().json) io.out(JSON.stringify(result, null, 2) + "\n");
+      else {
+        io.out(
+          `Checked ${result.checked.length} rule(s) against ${address} (read live from ${ctx.network.rest})\n`,
+        );
+        for (const x of result.violations)
+          io.out(`VIOLATION  ${x.key ?? "account"}: ${sanitizeText(x.text)}\n`);
+        io.out(result.ok ? "POLICY OK\n" : "POLICY VIOLATED\n");
+      }
+      exitCode = result.ok ? 0 : 1;
+    });
+  agent
+    .command("plan")
+    .description(
+      "before linking: the worst case of proposed limits (computed from the rules, nothing is sent)",
+    )
+    .requiredOption("--per-tx <qor>", "limit per payment")
+    .requiredOption("--daily <qor>", "limit per UTC day")
+    .option("--hours <n>", "key lifetime in hours", "24")
+    .action((o: { perTx: string; daily: string; hours: string }) => {
+      const perTx = parseQor(o.perTx);
+      const daily = parseQor(o.daily);
+      const hours = Number(o.hours);
+      if (perTx === null || daily === null || !(hours > 0 && hours <= 720))
+        throw new InputError("--per-tx and --daily must be QOR amounts; --hours must be 1 to 720");
+      const now = (io.now ?? (() => new Date()))();
+      const a = analyzeAgent(
+        {
+          address: "(proposed)",
+          observedAt: now.toISOString(),
+          accountRules: [
+            {
+              id: "proposed",
+              enabled: true,
+              perTxLimit: perTx,
+              dailyLimit: daily,
+              allowedDenoms: ["uqor"],
+              allowedEvmCalls: [],
+              denomLimits: [],
+            },
+          ],
+          keyRules: [],
+          keys: [
+            {
+              scheme: "ed25519",
+              pubkeyHex: "00".repeat(32),
+              permissions: ["send"],
+              expiryUnix: BigInt(Math.floor(now.getTime() / 1000 + hours * 3600)),
+              label: "proposed key",
+              revoked: false,
+              hasSpendRule: false,
+            },
+          ],
+          window: null,
+          permissionSchema: null,
+        },
+        now,
+      );
+      io.out("Proposed rule (computed here from your numbers; nothing was read from or sent to the chain)\n");
+      const text = renderAnalysis(a, {
+        rest: "(none)",
+        readNotes: [],
+        transportRecords: 0,
+        analysisRecordId: "(not sealed)",
+        analysisStatus: "not applicable",
+      });
+      // The shared renderer describes chain reads; a plan has none, so those two lines are dropped.
+      io.out(
+        text
+          .split("\n")
+          .filter((l) => !l.startsWith("Read live from") && !l.startsWith("Evidence:"))
+          .join("\n") + "\n",
+      );
+      exitCode = 0;
     });
 
   const intent = agent

@@ -22,6 +22,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 
 - [Why](#why)
 - [What it does](#what-it-does)
+- [Who it is for](#who-it-is-for)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
 - [Proof run](#proof-run)
@@ -43,6 +44,17 @@ QoreChain enforces agent permissions on chain: an owner links an agent key and a
 - **Seal.** Every observation and decision is stored as a content-addressed evidence record with the raw response, in a run directory that anyone can verify offline.
 
 The website performs the analysis in your browser against the public testnet REST API. The CLI does the same and can also run the signing steps (testnet only).
+
+## Who it is for
+
+- **Before funding an agent:** run its limits through `agent plan` or the website's planner and see the worst case in tokens, so a missing daily limit or a months-long expiry is fixed before it costs anything.
+- **While an agent runs:** keep a `policy.json` next to your deployment and run `agent check` in CI or on a schedule. If a rule is replaced or loosened later, the check fails the same day.
+
+  ```json
+  { "maxPerPaymentQor": "1", "maxPerDayQor": "3", "maxExpiryDays": 7, "allowedPermissions": ["send"] }
+  ```
+
+- **When you have to show someone:** hand over sealed evidence of the chain's own accept and refuse decisions, verifiable offline.
 
 ## Architecture
 
@@ -80,6 +92,8 @@ The address above is a throwaway testnet account used by our own runs.
 | Command | Purpose |
 | --- | --- |
 | `agent inspect <address>` | Read and analyze an account (read-only) |
+| `agent plan --per-tx --daily [--hours]` | Before linking: the worst case of proposed limits (computed locally, nothing sent) |
+| `agent check <address> --policy <file>` | Compare the live account with your written policy; exits 1 on any violation, so it works as a CI gate |
 | `agent keys` | Create the throwaway testnet keys in a private file |
 | `agent register <owner\|gas>` | Register a post-quantum key (testnet) |
 | `agent fund <qor>` | Fund the agent's account from the gas wallet (testnet) |
