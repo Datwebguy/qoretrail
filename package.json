@@ -12,6 +12,8 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "fixtures",
+    "docs",
     "LICENSE",
     "README.md"
   ],

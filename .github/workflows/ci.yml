@@ -28,4 +28,10 @@ jobs:
         with:
           name: qoretrail-fixture-report-node${{ matrix.node }}
           path: qoretrail-fixture-report.json
+      - name: Packed install works (fixtures shipped, CLI runs from the tarball)
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer" && npm init -y >/dev/null
+          npm install "$RUNNER_TEMP"/qoretrail-*.tgz
+          npx qoretrail test --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);if(r.summary.fail!==0||r.summary.pass<14){console.error(r.summary);process.exit(1)}})'
       - run: npm audit --omit=dev --audit-level=high

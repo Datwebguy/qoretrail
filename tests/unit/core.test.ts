@@ -190,6 +190,17 @@ describe("exit codes and precedence (docs/CLI_SPEC.md)", () => {
   });
 });
 
+describe("packaging", () => {
+  it("ships what the offline Test Lab needs at runtime (fixtures) plus the published schema", () => {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+      files: string[];
+      bin: Record<string, string>;
+    };
+    expect(pkg.files).toEqual(expect.arrayContaining(["dist", "fixtures", "docs", "LICENSE"]));
+    expect(pkg.bin["qoretrail"]).toBe("./dist/cli/main.js");
+  });
+});
+
 describe("published JSON schema", () => {
   it("docs/report.schema.v1.json is up to date with the zod schema (run `npm run schema`)", () => {
     const onDisk = JSON.parse(readFileSync("docs/report.schema.v1.json", "utf8"));
