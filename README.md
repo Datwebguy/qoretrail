@@ -34,6 +34,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Testnet addresses](#testnet-addresses)
 - [Evidence classes](#evidence-classes)
 - [What is enforced where](#what-is-enforced-where)
+- [Threat model](#threat-model)
 - [Development](#development)
 - [Credits](#credits)
 - [License](#license)
@@ -231,6 +232,10 @@ Verified on the testnet; every row has sealed evidence in [`evidence/diana-2026-
 | That the live rules still match your intent | QoreTrail, through `agent check` | Exits 1 on any violation |
 
 The until-expiry figure in the analysis counts each remaining UTC day at its full daily cap. The rules query does not report today's spending, so the figure is the most the key could move; a refused payment reports what was spent.
+
+## Threat model
+
+What QoreTrail protects, who it protects against, and which control stops each attack are in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Development
 

@@ -11,3 +11,5 @@ Please report suspected vulnerabilities privately through GitHub's **Report a vu
 - **Untrusted input.** Responses are parsed defensively, bounded in size and time, and rendered with escaping. Redirects are not followed.
 - **No silent success.** A failed read is an error. Only an HTTP 404 on the rules and key routes means "nothing stored"; it is never reported as "no limits".
 - **Tamper evidence.** Evidence records are content-addressed and each run carries a manifest hash that `evidence verify` checks offline.
+
+The full threat model is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
