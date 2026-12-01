@@ -204,7 +204,7 @@ The website lives in [`web`](web) and imports the shared analyzer from `src/agen
 
 ## AI usage
 
-Most of the code was written by an AI coding agent under human direction. How, and what the human contributed, is in [AI_USAGE.md](AI_USAGE.md).
+Built with an AI coding agent under human direction. The workflow, the generated work and the human contribution are in [AI_USAGE.md](AI_USAGE.md).
 
 ## Credits
 

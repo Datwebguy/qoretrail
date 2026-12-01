@@ -1,12 +1,12 @@
 # AI usage
 
-This file documents how AI was used to build QoreTrail: the workflow, what the AI generated, and what the human contributed. It is written to be checked against the repository, not to impress.
+This file documents how AI was used to build QoreTrail: the workflow, the work the AI generated, and the human contribution.
 
 ## Summary
 
-- **Most of the source code, tests, website and documentation was written by an AI coding agent**, Claude Code (Anthropic), working in a cloud session on the human's instructions.
-- **The human set the product direction, the constraints and the acceptance bar**, chose the hackathon track, authorised every action on the testnet, and rejected several earlier directions.
-- **Commits in this repository carry the human's name** (`DATWEBGUY`) because the human asked for that. This does not mean the human typed the code. This file is the accurate record.
+- **QoreTrail was built with Claude Code (Anthropic)**, an AI coding agent working in a cloud session. The agent generated the source code, tests, website and documentation to the human's specification.
+- **The human led the project:** chose the hackathon track and the product, set the requirements and the standard for real, verifiable data, directed every iteration, reviewed the results, and authorised each action on the testnet.
+- **Commits are made under the human's account** (`DATWEBGUY`), the project owner.
 
 ## Workflow
 
