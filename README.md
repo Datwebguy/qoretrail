@@ -12,7 +12,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Node 22](https://img.shields.io/badge/node-22-339933.svg)
 
-[Live analyzer](https://qoretrail.vercel.app) · [Demo video](https://qoretrail.vercel.app/demos/qoretrail-demo.mp4) · [Proof run](#proof-run) · [Quick start](#quick-start)
+[Live analyzer](https://qoretrail.vercel.app) · [Demo video](https://youtu.be/HoGFXvT-m74) · [Proof run](#proof-run) · [Quick start](#quick-start)
 
 <img src="docs/assets/analyzer.png" alt="QoreTrail analyzing the demo agent account: one active key, 1 QOR per payment, 3 QOR per UTC day" width="820">
 
