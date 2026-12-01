@@ -2,7 +2,11 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { AnimatePresence, motion } from "motion/react";
 import type { AgentAnalysis, AnalysisFinding, KeyAnalysis } from "../../src/agent/analyze.ts";
 import { denomName, fmtCap, qor, shortHex, utc } from "./lib/format.ts";
-import { ADDRESS, REST, analyzeLive, latestHeight, type LiveResult } from "./lib/live.ts";
+import { ADDRESS, REST, latestHeight } from "./lib/chain.ts";
+import type { LiveResult } from "./lib/live.ts";
+
+// The chain SDK is large, so it loads only when someone runs an analysis.
+const analyzeLive = (address: string) => import("./lib/live.ts").then((m) => m.analyzeLive(address));
 import { MemoryNonceStore, verifyIntent, type IntentVerdict } from "../../src/agent/intent.ts";
 import { checkPolicy, parseQor, type Policy } from "../../src/agent/policy.ts";
 import { analyzeAgent } from "../../src/agent/analyze.ts";
@@ -1046,6 +1050,12 @@ function How() {
 /* ---------- app ---------- */
 export default function App() {
   const [height, setHeight] = useState<string | null>(null);
+  useEffect(() => {
+    // Warm the analyzer in the background so the first analysis is fast.
+    const warm = () => void import("./lib/live.ts");
+    const id = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
   useEffect(() => {
     let live = true;
     const tick = () =>
