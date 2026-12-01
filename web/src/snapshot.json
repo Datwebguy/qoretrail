@@ -1,0 +1,1340 @@
+{
+ "capturedAt": "2026-12-01T10:14:38.936Z",
+ "tool": "0.1.0",
+ "status": {
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-01T10:14:36.970Z",
+  "tool": {
+   "name": "qoretrail",
+   "version": "0.1.0"
+  },
+  "command": "status",
+  "mode": "live",
+  "network": {
+   "label": "QoreChain Diana testnet",
+   "alias": "testnet",
+   "cosmosChainId": "qorechain-diana",
+   "evmChainId": 9800,
+   "observedCosmosChainId": "qorechain-diana",
+   "observedEvmChainId": 9800,
+   "blockHeight": "11081855",
+   "endpoints": {
+    "rest": "https://api-testnet.qore.host",
+    "consensusRpc": "https://rpc-testnet.qore.host",
+    "evmRpc": "https://evm-testnet.qore.host"
+   }
+  },
+  "readiness": "READY",
+  "summary": {
+   "pass": 6,
+   "fail": 0,
+   "warning": 0,
+   "unknown": 0,
+   "unsupported": 0,
+   "exitCode": 0,
+   "exitReason": "ok"
+  },
+  "findings": [
+   {
+    "code": "NETWORK_IDENTITY",
+    "status": "pass",
+    "severity": "info",
+    "title": "Network identity verified",
+    "detail": "qorechain-diana (EVM chain 9800) at height 11081855.",
+    "required": true,
+    "evidenceIds": [
+     "E4",
+     "E5"
+    ]
+   },
+   {
+    "code": "PRECOMPILE_ACTIVE",
+    "status": "pass",
+    "severity": "info",
+    "title": "CrossVM precompile 0x…0901 is active",
+    "detail": "Present in active_static_precompiles.",
+    "required": true,
+    "evidenceIds": [
+     "E1"
+    ]
+   },
+   {
+    "code": "MODULE_ENABLED",
+    "status": "pass",
+    "severity": "info",
+    "title": "CrossVM module enabled",
+    "detail": "params.enabled = true.",
+    "required": true,
+    "evidenceIds": [
+     "E3"
+    ]
+   },
+   {
+    "code": "CROSSVM_MESSAGE_ENABLED",
+    "status": "pass",
+    "severity": "info",
+    "title": "MsgCrossVMCall not in the circuit-breaker disable list",
+    "detail": "1 message type(s) disabled; /qorechain.crossvm.v1.MsgCrossVMCall is not among them.",
+    "required": true,
+    "evidenceIds": [
+     "E2"
+    ]
+   },
+   {
+    "code": "ALLOWLIST_STATE",
+    "status": "pass",
+    "severity": "info",
+    "title": "Allowlist has 7 entries",
+    "detail": "A non-empty allowlist alone does not prove the whole path works.",
+    "required": true,
+    "evidenceIds": [
+     "E3"
+    ]
+   },
+   {
+    "code": "ALLOWLIST_COUNT",
+    "status": "pass",
+    "severity": "info",
+    "title": "Allowlist: 6 cosmwasm target(s), 1 other",
+    "detail": "6 pin(s). max_message_size 65536, queue_timeout_blocks 100, record_retention_blocks 100000 (read live, never hardcoded).",
+    "required": false,
+    "evidenceIds": [
+     "E3"
+    ]
+   }
+  ],
+  "transactions": [],
+  "messages": [],
+  "correlations": [],
+  "limitations": [
+   "Read-only: QoreTrail never signs or broadcasts transactions and never opens or widens EVM authorisation windows.",
+   "eth_call results are simulations and do not prove persisted state.",
+   "Receipts, logs and chain events are not an internal EVM call trace; public RPC trace methods are probed, not assumed.",
+   "Network state is governance-controlled and volatile; every value is an observation at `generatedAt`.",
+   "Allowlisting does not validate the target contract's own execute schema."
+  ]
+ },
+ "targets": {
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-01T10:14:37.954Z",
+  "tool": {
+   "name": "qoretrail",
+   "version": "0.1.0"
+  },
+  "command": "targets",
+  "mode": "live",
+  "network": {
+   "label": "QoreChain Diana testnet",
+   "alias": "testnet",
+   "cosmosChainId": "qorechain-diana",
+   "evmChainId": 9800,
+   "endpoints": {
+    "rest": "https://api-testnet.qore.host",
+    "consensusRpc": "https://rpc-testnet.qore.host",
+    "evmRpc": "https://evm-testnet.qore.host"
+   }
+  },
+  "readiness": "READY",
+  "summary": {
+   "pass": 1,
+   "fail": 0,
+   "warning": 0,
+   "unknown": 0,
+   "unsupported": 1,
+   "exitCode": 0,
+   "exitReason": "ok"
+  },
+  "findings": [
+   {
+    "code": "ALLOWLIST_STATE",
+    "status": "pass",
+    "severity": "info",
+    "title": "7 allowlisted target(s)",
+    "detail": "Read live from x/crossvm params; never from a bundled list.",
+    "required": true,
+    "evidenceIds": [
+     "E1"
+    ]
+   },
+   {
+    "code": "TARGET_VM_UNSUPPORTED",
+    "status": "unsupported",
+    "severity": "low",
+    "title": "1 target(s) on a VM QoreTrail does not check",
+    "detail": "svm: listed as read from chain, but QoreTrail verifies only CosmWasm targets in this version. Their state is unknown (unsupported), not assumed valid.",
+    "required": false,
+    "evidenceIds": [
+     "E1"
+    ]
+   }
+  ],
+  "transactions": [],
+  "messages": [],
+  "correlations": [],
+  "limitations": [
+   "Read-only: QoreTrail never signs or broadcasts transactions and never opens or widens EVM authorisation windows.",
+   "eth_call results are simulations and do not prove persisted state.",
+   "Receipts, logs and chain events are not an internal EVM call trace; public RPC trace methods are probed, not assumed.",
+   "Network state is governance-controlled and volatile; every value is an observation at `generatedAt`.",
+   "Allowlisting does not validate the target contract's own execute schema."
+  ],
+  "rows": [
+   {
+    "entry": "cosmwasm:qor14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s93uuqt",
+    "vm": "cosmwasm",
+    "address": "qor14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s93uuqt",
+    "pin": {
+     "code_id": "1",
+     "history_len": "1"
+    },
+    "liveCodeId": "1",
+    "pinMatches": true
+   },
+   {
+    "entry": "cosmwasm:qor1ufs3tlq4umljk0qfe8k5ya0x6hpavn897u2cnf9k0en9jr7qarqqmjalsd",
+    "vm": "cosmwasm",
+    "address": "qor1ufs3tlq4umljk0qfe8k5ya0x6hpavn897u2cnf9k0en9jr7qarqqmjalsd",
+    "pin": {
+     "code_id": "5",
+     "history_len": "1"
+    },
+    "liveCodeId": "5",
+    "pinMatches": true
+   },
+   {
+    "entry": "cosmwasm:qor1nc5tatafv6eyq7llkr2gv50ff9e22mnf70qgjlv737ktmt4eswrqfye7zd",
+    "vm": "cosmwasm",
+    "address": "qor1nc5tatafv6eyq7llkr2gv50ff9e22mnf70qgjlv737ktmt4eswrqfye7zd",
+    "pin": {
+     "code_id": "6",
+     "history_len": "2"
+    },
+    "liveCodeId": "6",
+    "pinMatches": true
+   },
+   {
+    "entry": "cosmwasm:qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+    "vm": "cosmwasm",
+    "address": "qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+    "pin": {
+     "code_id": "865",
+     "history_len": "1"
+    },
+    "liveCodeId": "865",
+    "pinMatches": true
+   },
+   {
+    "entry": "svm:11111111111111111111111111111111",
+    "vm": "svm",
+    "address": "11111111111111111111111111111111"
+   },
+   {
+    "entry": "cosmwasm:qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch",
+    "vm": "cosmwasm",
+    "address": "qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch",
+    "pin": {
+     "code_id": "867",
+     "history_len": "1"
+    },
+    "liveCodeId": "867",
+    "pinMatches": true
+   },
+   {
+    "entry": "cosmwasm:qor1l0uehljc7y0eg68s34nx4n350kqz69x8pj88c05lt2qrgqymqdusgwp8z0",
+    "vm": "cosmwasm",
+    "address": "qor1l0uehljc7y0eg68s34nx4n350kqz69x8pj88c05lt2qrgqymqdusgwp8z0",
+    "pin": {
+     "code_id": "868",
+     "history_len": "1"
+    },
+    "liveCodeId": "868",
+    "pinMatches": true
+   }
+  ]
+ },
+ "tx": {
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-01T10:14:38.936Z",
+  "tool": {
+   "name": "qoretrail",
+   "version": "0.1.0"
+  },
+  "command": "inspect",
+  "mode": "live",
+  "network": {
+   "label": "QoreChain Diana testnet",
+   "alias": "testnet",
+   "cosmosChainId": "qorechain-diana",
+   "evmChainId": 9800,
+   "endpoints": {
+    "rest": "https://api-testnet.qore.host",
+    "consensusRpc": "https://rpc-testnet.qore.host",
+    "evmRpc": "https://evm-testnet.qore.host"
+   }
+  },
+  "readiness": "READY",
+  "summary": {
+   "pass": 2,
+   "fail": 0,
+   "warning": 3,
+   "unknown": 0,
+   "unsupported": 0,
+   "exitCode": 0,
+   "exitReason": "ok-with-warnings"
+  },
+  "findings": [
+   {
+    "code": "TRANSACTION",
+    "status": "pass",
+    "severity": "info",
+    "title": "Transaction success",
+    "detail": "EVM: success in block 0xa8d274, gas 0xf4240, 2 log(s); Cosmos: height 11063924.",
+    "required": true,
+    "evidenceIds": [
+     "E2",
+     "E1",
+     "E3",
+     "E4",
+     "E5",
+     "E6",
+     "E7",
+     "E8"
+    ]
+   },
+   {
+    "code": "EXECUTION_MODEL",
+    "status": "pass",
+    "severity": "info",
+    "title": "Execution model: in-transaction (sync)",
+    "detail": "request and response events were emitted inside the same transaction and no durable message record exists for the id(s) (INFERRED from observed behaviour; docs say the sync path is atomic with the EVM tx).",
+    "required": false,
+    "evidenceIds": [
+     "E2",
+     "E1",
+     "E3",
+     "E4",
+     "E5",
+     "E6",
+     "E7",
+     "E8"
+    ]
+   },
+   {
+    "code": "MESSAGE_RECORD",
+    "status": "warning",
+    "severity": "info",
+    "title": "Message 19d28beece81c4e35c61a1876cea205d: not_found_or_pruned",
+    "detail": "No durable record with this id. Absent records are NOT treated as failed: synchronous calls leave events but no stored record, and old records are pruned after record_retention_blocks.",
+    "errorCode": "MESSAGE_NOT_FOUND_OR_PRUNED",
+    "required": false,
+    "evidenceIds": [
+     "E4"
+    ]
+   },
+   {
+    "code": "GAP",
+    "status": "warning",
+    "severity": "low",
+    "title": "Evidence gap",
+    "detail": "The EVM transaction does not call 0x…0901 directly; any bridge call happens in an internal call that public RPC cannot trace. CrossVM facts below come from chain events only.",
+    "required": false,
+    "evidenceIds": []
+   },
+   {
+    "code": "TRACE_METHOD_UNAVAILABLE",
+    "status": "warning",
+    "severity": "low",
+    "title": "No trace methods on this endpoint",
+    "detail": "TRACE_METHOD_UNAVAILABLE: no trace method is available on this endpoint; no internal call tree is shown.",
+    "errorCode": "TRACE_METHOD_UNAVAILABLE",
+    "required": false,
+    "evidenceIds": []
+   }
+  ],
+  "transactions": [
+   {
+    "input": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+    "status": "success",
+    "crossvmEvents": [
+     {
+      "type": "crossvm_request",
+      "msgIndex": "0",
+      "attributes": {
+       "message_id": "19d28beece81c4e35c61a1876cea205d",
+       "source_vm": "evm",
+       "target_vm": "cosmwasm",
+       "target_contract": "qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch",
+       "sender": "qor1j0fejz6sx20pqvupp2cxj88g55zm4mjjds9cd6",
+       "msg_index": "0"
+      },
+      "raw": [
+       {
+        "key": "message_id",
+        "value": "19d28beece81c4e35c61a1876cea205d"
+       },
+       {
+        "key": "source_vm",
+        "value": "evm"
+       },
+       {
+        "key": "target_vm",
+        "value": "cosmwasm"
+       },
+       {
+        "key": "target_contract",
+        "value": "qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch"
+       },
+       {
+        "key": "sender",
+        "value": "qor1j0fejz6sx20pqvupp2cxj88g55zm4mjjds9cd6"
+       },
+       {
+        "key": "msg_index",
+        "value": "0"
+       }
+      ]
+     },
+     {
+      "type": "crossvm_response",
+      "msgIndex": "0",
+      "attributes": {
+       "message_id": "19d28beece81c4e35c61a1876cea205d",
+       "status": "executed",
+       "msg_index": "0"
+      },
+      "raw": [
+       {
+        "key": "message_id",
+        "value": "19d28beece81c4e35c61a1876cea205d"
+       },
+       {
+        "key": "status",
+        "value": "executed"
+       },
+       {
+        "key": "msg_index",
+        "value": "0"
+       }
+      ]
+     }
+    ],
+    "messages": [
+     {
+      "id": "19d28beece81c4e35c61a1876cea205d",
+      "state": "not_found_or_pruned",
+      "explanation": "No durable record with this id. Absent records are NOT treated as failed: synchronous calls leave events but no stored record, and old records are pruned after record_retention_blocks.",
+      "evidenceIds": [
+       "E4"
+      ]
+     }
+    ],
+    "correlations": [
+     {
+      "fromId": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+      "toId": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+      "relation": "evm_tx_is_cosmos_tx",
+      "confidence": "exact",
+      "evidenceIds": [
+       "E3"
+      ],
+      "explanation": "The Cosmos tx's ethereum_tx event carries ethereumTxHash equal to this EVM hash."
+     },
+     {
+      "fromId": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+      "toId": "19d28beece81c4e35c61a1876cea205d",
+      "relation": "transaction_contains_event",
+      "confidence": "exact",
+      "evidenceIds": [
+       "E3"
+      ],
+      "explanation": "crossvm_request event with message_id 19d28beece81c4e35c61a1876cea205d is part of this Cosmos tx's events."
+     },
+     {
+      "fromId": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+      "toId": "19d28beece81c4e35c61a1876cea205d",
+      "relation": "transaction_contains_event",
+      "confidence": "exact",
+      "evidenceIds": [
+       "E3"
+      ],
+      "explanation": "crossvm_response event with message_id 19d28beece81c4e35c61a1876cea205d is part of this Cosmos tx's events."
+     },
+     {
+      "fromId": "19d28beece81c4e35c61a1876cea205d",
+      "toId": "19d28beece81c4e35c61a1876cea205d",
+      "relation": "message_result",
+      "confidence": "exact",
+      "evidenceIds": [],
+      "explanation": "crossvm_request and crossvm_response share message_id 19d28beece81c4e35c61a1876cea205d; status attribute = executed."
+     }
+    ],
+    "traces": [
+     {
+      "method": "debug_traceTransaction",
+      "available": false,
+      "detail": "unavailable: the method debug_traceTransaction does not exist/is not available",
+      "evidenceId": "E5"
+     },
+     {
+      "method": "trace_transaction",
+      "available": false,
+      "detail": "unavailable: the method trace_transaction does not exist/is not available",
+      "evidenceId": "E6"
+     },
+     {
+      "method": "debug_traceCall",
+      "available": false,
+      "detail": "unavailable: the method debug_traceCall does not exist/is not available",
+      "evidenceId": "E7"
+     },
+     {
+      "method": "eth_subscribe (HTTP)",
+      "available": false,
+      "detail": "notifications not supported. Says nothing about the EVM WebSocket or consensus-RPC WebSocket endpoints.",
+      "evidenceId": "E8"
+     }
+    ],
+    "executionModel": {
+     "value": "in-transaction (sync)",
+     "basis": "request and response events were emitted inside the same transaction and no durable message record exists for the id(s) (INFERRED from observed behaviour; docs say the sync path is atomic with the EVM tx)."
+    },
+    "limitations": [
+     "A receipt plus events is not an instruction-by-instruction EVM trace; no internal call tree is shown.",
+     "Public EVM RPC trace methods are probed at runtime; see `traces`."
+    ],
+    "gaps": [
+     "The EVM transaction does not call 0x…0901 directly; any bridge call happens in an internal call that public RPC cannot trace. CrossVM facts below come from chain events only.",
+     "TRACE_METHOD_UNAVAILABLE: no trace method is available on this endpoint; no internal call tree is shown."
+    ],
+    "evidenceIds": [
+     "E2",
+     "E1",
+     "E3",
+     "E4",
+     "E5",
+     "E6",
+     "E7",
+     "E8"
+    ],
+    "evm": {
+     "hash": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+     "status": "success",
+     "logs": [
+      {
+       "index": 0,
+       "address": "0x4ab00fb40d81f6a9a20d2b8d6f2721d96dddf977",
+       "topics": [
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+        "0x0000000000000000000000000ce0c2d36fcb6238a47fd6850d5a78c3c2054ed9",
+        "0x00000000000000000000000093d3990b50329e1033810ab0691ce8a505baee52"
+       ],
+       "data": "0x0000000000000000000000000000000000000000000000000000000000000014"
+      },
+      {
+       "index": 1,
+       "address": "0x93d3990b50329e1033810ab0691ce8a505baee52",
+       "topics": [
+        "0x7568539f72c20ed9c923332790ac48beff30d5c6fdf0a56f9da7a9554fb7f924",
+        "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "0x0000000000000000000000000ce0c2d36fcb6238a47fd6850d5a78c3c2054ed9",
+        "0x0000000000000000000000004ab00fb40d81f6a9a20d2b8d6f2721d96dddf977"
+       ],
+       "data": "0x000000000000000000000000000000000000000000000000000000000000001400000000000000000000000000000000000000000000000000000000000186a0000000000000000000000000000000000000000000000000000000006b0e8c31000000000000000000000000000000000000000000000000000000006b0fddb100000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000002a716f7231706e737639356d30656433723366726c36367a73366b6e6363307071326e6b6577776c35776e00000000000000000000000000000000000000000000"
+      }
+     ],
+     "evidenceIds": [
+      "E2",
+      "E1"
+     ],
+     "blockNumber": "0xa8d274",
+     "gasUsed": "0xf4240",
+     "from": "0x0ce0c2d36fcb6238a47fd6850d5a78c3c2054ed9",
+     "to": "0x93d3990b50329e1033810ab0691ce8a505baee52"
+    },
+    "hash": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+    "cosmos": {
+     "hash": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+     "height": "11063924",
+     "code": 0,
+     "gasUsed": "1000000",
+     "timestamp": "2026-12-01T02:58:36Z",
+     "evidenceIds": [
+      "E3"
+     ]
+    }
+   }
+  ],
+  "messages": [
+   {
+    "id": "19d28beece81c4e35c61a1876cea205d",
+    "state": "not_found_or_pruned",
+    "explanation": "No durable record with this id. Absent records are NOT treated as failed: synchronous calls leave events but no stored record, and old records are pruned after record_retention_blocks.",
+    "evidenceIds": [
+     "E4"
+    ]
+   }
+  ],
+  "correlations": [
+   {
+    "fromId": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+    "toId": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+    "relation": "evm_tx_is_cosmos_tx",
+    "confidence": "exact",
+    "evidenceIds": [
+     "E3"
+    ],
+    "explanation": "The Cosmos tx's ethereum_tx event carries ethereumTxHash equal to this EVM hash."
+   },
+   {
+    "fromId": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+    "toId": "19d28beece81c4e35c61a1876cea205d",
+    "relation": "transaction_contains_event",
+    "confidence": "exact",
+    "evidenceIds": [
+     "E3"
+    ],
+    "explanation": "crossvm_request event with message_id 19d28beece81c4e35c61a1876cea205d is part of this Cosmos tx's events."
+   },
+   {
+    "fromId": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+    "toId": "19d28beece81c4e35c61a1876cea205d",
+    "relation": "transaction_contains_event",
+    "confidence": "exact",
+    "evidenceIds": [
+     "E3"
+    ],
+    "explanation": "crossvm_response event with message_id 19d28beece81c4e35c61a1876cea205d is part of this Cosmos tx's events."
+   },
+   {
+    "fromId": "19d28beece81c4e35c61a1876cea205d",
+    "toId": "19d28beece81c4e35c61a1876cea205d",
+    "relation": "message_result",
+    "confidence": "exact",
+    "evidenceIds": [],
+    "explanation": "crossvm_request and crossvm_response share message_id 19d28beece81c4e35c61a1876cea205d; status attribute = executed."
+   }
+  ],
+  "limitations": [
+   "Read-only: QoreTrail never signs or broadcasts transactions and never opens or widens EVM authorisation windows.",
+   "eth_call results are simulations and do not prove persisted state.",
+   "Receipts, logs and chain events are not an internal EVM call trace; public RPC trace methods are probed, not assumed.",
+   "Network state is governance-controlled and volatile; every value is an observation at `generatedAt`.",
+   "Allowlisting does not validate the target contract's own execute schema.",
+   "A receipt plus events is not an instruction-by-instruction EVM trace; no internal call tree is shown.",
+   "Public EVM RPC trace methods are probed at runtime; see `traces`."
+  ]
+ },
+ "records": [
+  {
+   "id": "ev_0903c66d5d9a554d47f8184988d023823ab1f4bf63fd4178f19209d9e1f1b164",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmos/evm/vm/v1/params",
+   "endpoint": "https://api-testnet.qore.host/cosmos/evm/vm/v1/params",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "531 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.456Z",
+   "bytes": 531,
+   "sha256": "f88f723ae0a4deb013861b5f21ffe39ecd3a22aabb175ee9fdf4e5375594f80d",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_b4ad9c4e875a746bf83cde3c73f106e50bb2bd29f0d74fc2190205137bdd4b66",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmos/circuit/v1/disable_list",
+   "endpoint": "https://api-testnet.qore.host/cosmos/circuit/v1/disable_list",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "52 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.458Z",
+   "bytes": 52,
+   "sha256": "58c8cbe32fce3ad1e42678b863544b6407bd9401b7149c0de21860f8943a6c35",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_6fbf9606ded8542bd1e0a5eb6bd779f0f416604f33528ba180144347fded6c0a",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/qorechain/crossvm/v1/params",
+   "endpoint": "https://api-testnet.qore.host/qorechain/crossvm/v1/params",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "2045 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.456Z",
+   "bytes": 2045,
+   "sha256": "9a61fb096ff998bab0a2582eabe330207a95a644ce3466b7e8da01861cccb769",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_73ae81d9adf060bfc32ee0afa96af399437bf9fd80d5862bbac9c57adcd06806",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmos/base/tendermint/v1beta1/blocks/latest",
+   "endpoint": "https://api-testnet.qore.host/cosmos/base/tendermint/v1beta1/blocks/latest",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "4337 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.408Z",
+   "bytes": 4337,
+   "sha256": "91c6b3391b5ad65ea72fff1c4a39aa162f61960a3872a290d4bc7d1762539f89",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_c9c92152b7921d20d761381b8b49c5e00d7056c099c3c9720fe1a0978f94d6b9",
+   "class": "live_observation",
+   "kind": "evm-jsonrpc",
+   "method": "eth_chainId",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "43 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": true,
+     "detail": "result present"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.453Z",
+   "bytes": 43,
+   "sha256": "b226f7656128624d4d112e75c0d4033bdb45c15dd94e975453086a937805f2f3",
+   "height": null,
+   "error": null
+  },
+  {
+   "id": "ev_039414270ca9a079fda65593a3363e029e4b4a6f9c96e37eeb44711ae8da419d",
+   "class": "live_observation",
+   "kind": "evm-jsonrpc",
+   "method": "eth_blockNumber",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "45 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": true,
+     "detail": "result present"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.455Z",
+   "bytes": 45,
+   "sha256": "abe68c4a2e0f5e1a8442a15541b1780a79b58e8f9ebbdf58759cefe72695220e",
+   "height": null,
+   "error": null
+  },
+  {
+   "id": "ev_0dc3ff69670d4d499f71ef695233c578d2a433f7c021a38a24b29dc3d95db288",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/qorechain/crossvm/v1/params",
+   "endpoint": "https://api-testnet.qore.host/qorechain/crossvm/v1/params",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "2045 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:36.979Z",
+   "bytes": 2045,
+   "sha256": "9a61fb096ff998bab0a2582eabe330207a95a644ce3466b7e8da01861cccb769",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_e7e9b68114200820506ed6c002000179610598afb4b8d15d825a7f8807c61a99",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmwasm/wasm/v1/contract/qor14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s93uuqt",
+   "endpoint": "https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s93uuqt",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "277 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.128Z",
+   "bytes": 277,
+   "sha256": "19c339146a51c1bfdb8f90e37bd20aa4bda726e17e598ef5ed80197e555248de",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_18aadce40c1efa73dbaf941ff7ed01a878443eb0c2415e46fba89ff5372c37bc",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmwasm/wasm/v1/contract/qor1ufs3tlq4umljk0qfe8k5ya0x6hpavn897u2cnf9k0en9jr7qarqqmjalsd",
+   "endpoint": "https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1ufs3tlq4umljk0qfe8k5ya0x6hpavn897u2cnf9k0en9jr7qarqqmjalsd",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "333 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.271Z",
+   "bytes": 333,
+   "sha256": "2d20b0fdb2916e7c8ee8c8b3a4eda7b127cbc584302d848d3879f56f4bb0e103",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_bc64bac65bf5cec4c8920ef268164de0d83ec515a397eb0baea8238bd3337fbe",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmwasm/wasm/v1/contract/qor1nc5tatafv6eyq7llkr2gv50ff9e22mnf70qgjlv737ktmt4eswrqfye7zd",
+   "endpoint": "https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1nc5tatafv6eyq7llkr2gv50ff9e22mnf70qgjlv737ktmt4eswrqfye7zd",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "333 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.413Z",
+   "bytes": 333,
+   "sha256": "0b677628ab44052a6fa3174c0111317abe77149e552c34733029a764dc0f138e",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_467affcf1b34cc87160ad14b3ca94f4465804fbaf4aa8731e3a2a902130a668c",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmwasm/wasm/v1/contract/qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+   "endpoint": "https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "290 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.556Z",
+   "bytes": 290,
+   "sha256": "3a53c57474e6e9c0b851be20a61e81f11b5e84c7081299bba5044082488c7a28",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_c00917d937d9735bd654815c7c49a556663c39eaa3c9f524fa2abb1b5fddea3b",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmwasm/wasm/v1/contract/qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch",
+   "endpoint": "https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "289 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.695Z",
+   "bytes": 289,
+   "sha256": "ec700354c3e24bfa9a1b8fd6b7f317a16b71d2fe3d2e40deac4992642febfb70",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_a8420a6550495bc66efc559b15253a0b6f1a3f5fe03cbfc1fc03676260e4ce6d",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/cosmwasm/wasm/v1/contract/qor1l0uehljc7y0eg68s34nx4n350kqz69x8pj88c05lt2qrgqymqdusgwp8z0",
+   "endpoint": "https://api-testnet.qore.host/cosmwasm/wasm/v1/contract/qor1l0uehljc7y0eg68s34nx4n350kqz69x8pj88c05lt2qrgqymqdusgwp8z0",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "292 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.816Z",
+   "bytes": 292,
+   "sha256": "ecc08b599cb3ed43cc80ea5067e5d5fcc0a25e7892f188e068c24935f41e08a2",
+   "height": "11081855",
+   "error": null
+  },
+  {
+   "id": "ev_59f6543fdf45a2c068c71e0f1544c17ef6f8a77b36da1607128f8b85cfa73aee",
+   "class": "historical_observation",
+   "kind": "evm-jsonrpc",
+   "method": "eth_getTransactionReceipt",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "2811 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": true,
+     "detail": "result present"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.957Z",
+   "bytes": 2811,
+   "sha256": "fb17859dff1c934ba3f3b56df871692000e40ba745ac8ce3c0180fc9b46f890f",
+   "height": null,
+   "error": null
+  },
+  {
+   "id": "ev_2708d609ac6adfc762b7e2df40ec4cb710d2ba34198d806b620b0d8e8e1a75c0",
+   "class": "historical_observation",
+   "kind": "evm-jsonrpc",
+   "method": "eth_getTransactionByHash",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "1301 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": true,
+     "detail": "result present"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:37.955Z",
+   "bytes": 1301,
+   "sha256": "0a8815050a26e1c7b868691a89235a720fb5adac98fda1a88f55d2dd3c81a3b7",
+   "height": null,
+   "error": null
+  },
+  {
+   "id": "ev_18e74ca5382e962c35972c846accc9a97ca6b0004d1cdf22c182ad91f33d4bf1",
+   "class": "historical_observation",
+   "kind": "rest",
+   "method": "/cosmos/tx/v1beta1/txs?query=ethereum_tx.ethereumTxHash%3D'0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b'&pagination.limit=2",
+   "endpoint": "https://api-testnet.qore.host/cosmos/tx/v1beta1/txs?query=ethereum_tx.ethereumTxHash%3D'0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b'&pagination.limit=2",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "11340 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:38.117Z",
+   "bytes": 11340,
+   "sha256": "b303bc186ac81440320fac56034e8827214ae959af2a73ba4ff075b324d1d66e",
+   "height": "11081856",
+   "error": null
+  },
+  {
+   "id": "ev_5e5d589a310abaae5bab4fa0d91058d4fd2ca6f1dab256d0c06ae3929ae7a767",
+   "class": "live_observation",
+   "kind": "rest",
+   "method": "/qorechain/crossvm/v1/message/19d28beece81c4e35c61a1876cea205d",
+   "endpoint": "https://api-testnet.qore.host/qorechain/crossvm/v1/message/19d28beece81c4e35c61a1876cea205d",
+   "availability": "ok",
+   "status": "verified",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "30 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:38.248Z",
+   "bytes": 30,
+   "sha256": "a11213c87fb7419420625ff6e47b66fa0821bfae77fb4fbf501f095ddf3a8840",
+   "height": "11081856",
+   "error": null
+  },
+  {
+   "id": "ev_db9ea291eb9e481ed58f4706b8c56b5a10eb9937d112808be387707bca7e42aa",
+   "class": "simulation",
+   "kind": "evm-jsonrpc",
+   "method": "debug_traceTransaction",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "unsupported",
+   "status": "failed",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "127 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": false,
+     "detail": "RPC error returned"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:38.393Z",
+   "bytes": 127,
+   "sha256": "d136bfda1c2a1903d51ab0231dc7570735c4972511a688dde8ec43533d0111ba",
+   "height": null,
+   "error": {
+    "code": "rpc_error",
+    "httpStatus": 200,
+    "rpcCode": -32601,
+    "message": "the method debug_traceTransaction does not exist/is not available"
+   }
+  },
+  {
+   "id": "ev_b25f1f1e87cb583700b020a4803fdf95132fc80385687c951458c2b4378006d6",
+   "class": "simulation",
+   "kind": "evm-jsonrpc",
+   "method": "trace_transaction",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "unsupported",
+   "status": "failed",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "122 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": false,
+     "detail": "RPC error returned"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:38.536Z",
+   "bytes": 122,
+   "sha256": "78ac3a8a21766803917ed32014801fb8567f04a02fa366cc4c6893bb7cccce77",
+   "height": null,
+   "error": {
+    "code": "rpc_error",
+    "httpStatus": 200,
+    "rpcCode": -32601,
+    "message": "the method trace_transaction does not exist/is not available"
+   }
+  },
+  {
+   "id": "ev_b3f06ecb2f0c6cc693adfc0be48ba6a720d7838912ffcea4bb4230ba18275868",
+   "class": "simulation",
+   "kind": "evm-jsonrpc",
+   "method": "debug_traceCall",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "unsupported",
+   "status": "failed",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "120 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": false,
+     "detail": "RPC error returned"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:38.663Z",
+   "bytes": 120,
+   "sha256": "a19753b223794a8baa9220b92276160e63971629cacf6e67190ae88bc2293adf",
+   "height": null,
+   "error": {
+    "code": "rpc_error",
+    "httpStatus": 200,
+    "rpcCode": -32601,
+    "message": "the method debug_traceCall does not exist/is not available"
+   }
+  },
+  {
+   "id": "ev_718e7f2d086bbc7728d7ec3f6206756d106f7d4cf54022bc4d7c93479e7f629d",
+   "class": "live_observation",
+   "kind": "evm-jsonrpc",
+   "method": "eth_subscribe",
+   "endpoint": "https://evm-testnet.qore.host",
+   "availability": "unsupported",
+   "status": "failed",
+   "checks": [
+    {
+     "name": "http_success",
+     "passed": true,
+     "detail": "HTTP 200"
+    },
+    {
+     "name": "body_complete",
+     "passed": true,
+     "detail": "89 bytes read in full"
+    },
+    {
+     "name": "body_is_json",
+     "passed": true,
+     "detail": "parsed as JSON"
+    },
+    {
+     "name": "rpc_result_present",
+     "passed": false,
+     "detail": "RPC error returned"
+    }
+   ],
+   "observedAt": "2026-12-01T10:14:38.796Z",
+   "bytes": 89,
+   "sha256": "092554e6c2cd05cc468427607c7985549cb2347e9a1e2557a1dd9c44ca3d16ca",
+   "height": null,
+   "error": {
+    "code": "rpc_error",
+    "httpStatus": 200,
+    "rpcCode": -32601,
+    "message": "notifications not supported"
+   }
+  }
+ ]
+}
