@@ -1,0 +1,77 @@
+{
+  "network": "QoreChain Diana testnet",
+  "evidenceDir": "evidence/diana-2026-12-01",
+  "runsVerified": 6,
+  "payments": [
+    {
+      "observedAt": "2026-12-01T15:19:26.258Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "500000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "94CE75CBF21A5ECB6F2D672DA258BAE3936A9D4F5C27B4F80BDD2902D46211E4",
+      "height": "11094340",
+      "recordId": "ev_b3be1f7a7f60f4b1521ade02f48f6ff0e7c1946dece163732dfeecf326129dc8",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "8a59dfd68d59195bf3ba4c3cf54d17acc7ab49dc1704146fd72891b286bb528c",
+      "run": "20261201-151918-24f02e64"
+    },
+    {
+      "observedAt": "2026-12-01T15:19:38.743Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "5000000",
+      "outcome": "refused_in_block",
+      "reason": "per-tx limit 1000000uqor exceeded (attempted 5000000): spending limit exceeded",
+      "txHash": "8741376960A4BD8F6FD26686B88B2DB6EDEE0F07C20872F1FEE69A42FB5DB267",
+      "height": "11094348",
+      "recordId": "ev_faa12d1a467a66dbddc0a48780d8ca17afb2505f47afe4aac25b51317eaae1b6",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "be9bd484a1d3df1c7f9e259c944c957f211d63ff09c423a0db67a0f0718ee5e8",
+      "run": "20261201-151930-46b7352f"
+    },
+    {
+      "observedAt": "2026-12-01T15:19:51.182Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "1000000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "E43C3F7B41D8F32A38E546E1E5DDC0F70A54ABF5E38EDC267E9625E5D7DA9FF4",
+      "height": "11094357",
+      "recordId": "ev_0a9a351b96f5d107e0861add0d58ecdaf369c3e6005c494a3f7e78649d85d585",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "f75b4d5509f9ca4cc53bccee12fe6cdea1631f6a3e7080b01332361e43f0eee7",
+      "run": "20261201-151943-483d3c94"
+    },
+    {
+      "observedAt": "2026-12-01T15:20:03.457Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "1000000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "B0A257BD90EC6DF5808F3D95CD72D341AB3D96804B385CE1C085140B444EF922",
+      "height": "11094365",
+      "recordId": "ev_999f30aee3f91e0aef0b59883f1ff18bbd6a1869a653d2743925a50f86fe2673",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "1272bf29b81a205a0e19132ef17b159991c09d7bd34ea089cffb43986b208a71",
+      "run": "20261201-151955-9a2528e2"
+    },
+    {
+      "observedAt": "2026-12-01T15:20:15.974Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "500000",
+      "outcome": "refused_in_block",
+      "reason": "daily limit 3000000uqor exceeded: spent 3000000, remaining 0, attempted 500000: spending limit exceeded",
+      "txHash": "352F2D728C875F125388CA03D62345FA212770B3121ABE100FFEEC992EC56A74",
+      "height": "11094374",
+      "recordId": "ev_f0b470b38d79a4c10914ca52ee351318122a0c3f64301d831cd9728fc48a2ae2",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "d9d0c03d042dbe07ade93a6e140a55108b8b2391e4558dd5df4bbb1a4aecdc54",
+      "run": "20261201-152007-65bc1d40"
+    }
+  ]
+}

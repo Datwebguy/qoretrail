@@ -1,52 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useInView, useScroll, useTransform } from "motion/react";
-import Lenis from "lenis";
-import snap from "./snapshot.json";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import type { AgentAnalysis, AnalysisFinding, KeyAnalysis } from "../../src/agent/analyze.ts";
+import { denomName, fmtCap, qor, shortHex, utc } from "./lib/format.ts";
+import { ADDRESS, REST, analyzeLive, latestHeight, type LiveResult } from "./lib/live.ts";
+import proof from "./proof.json";
 
-/* ---------- data (all from the live snapshot; nothing invented) ---------- */
-type Check = { name: string; passed: boolean | null; detail: string };
-type Rec = (typeof snap.records)[number];
-const status = snap.status;
-const tx = snap.tx.transactions[0]!;
-const fmt = (n: string | number) => Number(n).toLocaleString("en-US");
-const short = (h: string, a = 8, b = 6) => (h.length > a + b + 1 ? `${h.slice(0, a)}…${h.slice(-b)}` : h);
-const height = status.network.blockHeight ?? "";
-const verifiedCount = snap.records.filter((r) => r.status === "verified").length;
-const captured = snap.capturedAt.replace("T", " ").slice(0, 16) + " UTC";
-const allowCount = status.findings.find((f) => f.code === "ALLOWLIST_COUNT");
-const param = (k: string) => allowCount?.detail.match(new RegExp(`${k} (\\d+)`))?.[1];
-
-const TITLE: Record<string, string> = {
-  NETWORK_IDENTITY: "Connected to the expected network",
-  PRECOMPILE_ACTIVE: "CrossVM bridge is active",
-  MODULE_ENABLED: "CrossVM is switched on",
-  CROSSVM_MESSAGE_ENABLED: "CrossVM calls are not paused",
-  ALLOWLIST_STATE: "Targets are configured",
-  ALLOWLIST_COUNT: "Target breakdown",
-  TRANSACTION: "Transaction succeeded",
-  EXECUTION_MODEL: "Ran inside the same transaction",
-  MESSAGE_RECORD: "No stored message record",
-  GAP: "Internal call is not traceable",
-  TRACE_METHOD_UNAVAILABLE: "This node does not offer call tracing",
-};
-const CLASS: Record<string, [string, string]> = {
-  live_observation: ["Live read", "var(--color-live)"],
-  historical_observation: ["On-chain record", "var(--color-hist)"],
-  simulation: ["Simulation", "var(--color-sim)"],
-  source_documented: ["Documented", "var(--color-dim)"],
-  inference: ["Inferred", "#ff9f6b"],
-  unknown: ["Unknown", "var(--color-faint)"],
-  test_fixture: ["Test data", "#e879b9"],
-};
-const STATUS: Record<string, [string, string]> = {
-  verified: ["Verified", "text-ok bg-ok/10"],
-  failed: ["Failed", "text-bad bg-bad/10"],
-  unverified: ["Not verified", "text-dim bg-white/5"],
-  inconclusive: ["Inconclusive", "text-warn bg-warn/10"],
-};
-
-/* ---------- small pieces ---------- */
+/** The account that holds the QoreTrail demo agent on the Diana testnet (throwaway, no value). */
+const DEMO_ACCOUNT = "qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea";
+const EXPLORER_TX = "https://explore.qore.network/tx/";
+const REPO = "https://github.com/Datwebguy/qoretrail";
 const ease = [0.2, 0.7, 0.2, 1] as const;
+
 function Reveal({
   children,
   delay = 0,
@@ -59,15 +23,16 @@ function Reveal({
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.7, ease, delay }}
+      transition={{ duration: 0.6, ease, delay }}
     >
       {children}
     </motion.div>
   );
 }
+
 function Mark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 33 33" className={className} aria-hidden>
@@ -84,130 +49,56 @@ function Mark({ className = "" }: { className?: string }) {
     </svg>
   );
 }
-function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d={d} />
-    </svg>
-  );
-}
-const I = {
-  ok: "M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM6.6 10.2l2.3 2.3 4.5-4.9",
-  warn: "M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM10 6v5M10 13.9v.1",
-  bad: "M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4",
-  dash: "M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM6.5 10h7",
-  chev: "M7.5 4.5 13 10l-5.5 5.5",
-  copy: "M7 7h9v9H7zM4 13V4h9",
-  search: "M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM17 17l-3.8-3.8",
-  x: "M5 5l10 10M15 5 5 15",
-  arrow: "M4 10h12M11 5l5 5-5 5",
+
+const SEV: Record<string, string> = {
+  high: "text-bad bg-bad/10",
+  medium: "text-warn bg-warn/10",
+  low: "text-dim bg-white/[0.06]",
+  info: "text-faint bg-white/[0.04]",
 };
-function Chip({ cls }: { cls: string }) {
-  const [label, color] = CLASS[cls] ?? [cls, "var(--color-dim)"];
-  return (
-    <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-2 px-2.5 text-[11.5px] text-dim">
-      <i className="size-1.5 rounded-[2px]" style={{ background: color }} />
-      {label}
-    </span>
-  );
-}
-function Status({ s }: { s: string }) {
-  const [label, cls] = STATUS[s] ?? [s, "text-dim bg-white/5"];
+const SEV_LABEL: Record<string, string> = { high: "High", medium: "Medium", low: "Low", info: "Note" };
+
+function Badge({ cls, children }: { cls: string; children: ReactNode }) {
   return (
     <span
       className={`inline-flex h-6 items-center whitespace-nowrap rounded-md px-2 text-[11.5px] font-medium ${cls}`}
     >
-      {label}
+      {children}
     </span>
   );
 }
-function Copy({ value }: { value: string }) {
-  const [done, setDone] = useState(false);
+
+function Provenance({ kind }: { kind: "live" | "recorded" }) {
   return (
-    <button
-      aria-label="Copy"
-      className={`rounded p-1 transition-colors hover:bg-white/5 ${done ? "text-ok" : "text-faint hover:text-fg"}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        void navigator.clipboard?.writeText(value);
-        setDone(true);
-        setTimeout(() => setDone(false), 900);
-      }}
-    >
-      <Icon d={done ? "M5 10.5l3 3 7-7.5" : I.copy} className="size-3.5" />
-    </button>
+    <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-2 px-2.5 text-[11.5px] text-dim">
+      <i
+        className="size-1.5 rounded-[2px]"
+        style={{ background: kind === "live" ? "var(--color-live)" : "var(--color-hist)" }}
+      />
+      {kind === "live" ? "Live read" : "Recorded on testnet"}
+    </span>
   );
 }
-function FindingIcon({ s }: { s: string }) {
-  return s === "pass" ? (
-    <Icon d={I.ok} className="size-[18px] text-ok" />
-  ) : s === "fail" ? (
-    <Icon d={I.bad} className="size-[18px] text-bad" />
-  ) : (
-    <Icon d={I.warn} className="size-[18px] text-warn" />
-  );
-}
-function SectionHead({
-  fig,
-  title,
-  sub,
-  aside,
-}: {
-  fig: string;
-  title: ReactNode;
-  sub: string;
-  aside?: ReactNode;
-}) {
+
+function SectionHead({ fig, title, sub }: { fig: string; title: string; sub: string }) {
   return (
-    <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-6">
-      <div className="max-w-2xl">
-        <div className="fig mb-4">{fig}</div>
-        <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-fg sm:text-[34px]">
-          {title}
-        </h2>
-        <p className="mt-3 text-[15px] leading-relaxed text-dim">{sub}</p>
-      </div>
-      {aside}
+    <Reveal className="mb-8 max-w-2xl">
+      <div className="fig mb-4">{fig}</div>
+      <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[34px]">{title}</h2>
+      <p className="mt-3 text-[15px] leading-relaxed text-dim">{sub}</p>
     </Reveal>
   );
 }
 
-/* ---------- smooth scroll ---------- */
-let lenis: Lenis | undefined;
-const goTo = (id: string) =>
-  lenis ? lenis.scrollTo(`#${id}`, { offset: -72 }) : document.getElementById(id)?.scrollIntoView();
-
 /* ---------- nav ---------- */
-const NAV = [
-  ["readiness", "Readiness"],
-  ["transaction", "Transaction"],
-  ["targets", "Targets"],
-  ["evidence", "Evidence"],
-] as const;
-function Nav() {
-  const [active, setActive] = useState<string>("");
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)),
-      { rootMargin: "-45% 0px -50% 0px" },
-    );
-    NAV.forEach(([id]) => document.getElementById(id) && io.observe(document.getElementById(id)!));
-    return () => io.disconnect();
-  }, []);
+function Nav({ height }: { height: string | null }) {
+  const go = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-[#120e2c]/55 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <button
-          onClick={() => (lenis ? lenis.scrollTo(0) : scrollTo(0, 0))}
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           className="flex items-center gap-2.5"
           aria-label="QoreTrail home"
         >
@@ -215,898 +106,656 @@ function Nav() {
           <span className="text-[15px] font-semibold tracking-[-0.01em]">QoreTrail</span>
         </button>
         <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Sections">
-          {NAV.map(([id, label]) => (
+          {(
+            [
+              ["analyze", "Analyze"],
+              ["proof", "Proof run"],
+              ["how", "How it works"],
+            ] as const
+          ).map(([id, l]) => (
             <button
               key={id}
-              onClick={() => goTo(id)}
-              className={`relative rounded-md px-3 py-1.5 text-[13.5px] transition-colors ${active === id ? "text-fg" : "text-dim hover:text-fg"}`}
+              onClick={() => go(id)}
+              className="rounded-md px-3 py-1.5 text-[13.5px] text-dim transition-colors hover:bg-white/[0.05] hover:text-fg"
             >
-              {active === id && (
-                <motion.span
-                  layoutId="nav-pill"
-                  className="absolute inset-0 rounded-md bg-white/[0.06]"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                />
-              )}
-              <span className="relative">{label}</span>
+              {l}
             </button>
           ))}
+          <a
+            href={REPO}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md px-3 py-1.5 text-[13.5px] text-dim transition-colors hover:bg-white/[0.05] hover:text-fg"
+          >
+            Source
+          </a>
         </nav>
-        <div className="ml-auto flex items-center gap-2 rounded-full border border-line-2 bg-panel/60 py-1.5 pl-2.5 pr-3 text-[12.5px]">
+        <div
+          className="ml-auto flex items-center gap-2 rounded-full border border-line-2 bg-panel/60 py-1.5 pl-2.5 pr-3 text-[12.5px]"
+          title="Read live from the testnet"
+        >
           <span className="relative flex size-2">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok/60" />
-            <span className="relative inline-flex size-2 rounded-full bg-ok" />
+            <span
+              className={`absolute inline-flex size-full rounded-full ${height ? "animate-ping bg-ok/60" : ""}`}
+            />
+            <span className={`relative inline-flex size-2 rounded-full ${height ? "bg-ok" : "bg-faint"}`} />
           </span>
           <span className="hidden text-dim sm:inline">Diana testnet</span>
-          <span className="font-mono text-fg">{fmt(height)}</span>
+          <span className="font-mono text-fg">{height ? Number(height).toLocaleString("en-US") : "—"}</span>
         </div>
-      </div>
-      <div className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line px-4 py-2 md:hidden">
-        {NAV.map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => goTo(id)}
-            className={`shrink-0 rounded-full px-3 py-1 text-[13px] ${active === id ? "bg-white/[0.08] text-fg" : "text-dim"}`}
-          >
-            {label}
-          </button>
-        ))}
       </div>
     </header>
   );
 }
 
 /* ---------- hero ---------- */
-function TrailArt() {
-  const ref = useRef<SVGSVGElement>(null);
-  const inView = useInView(ref, { once: true });
-  const planes = [
-    { y: 40, label: "EVM", sub: "0x…0901" },
-    { y: 150, label: "Cosmos", sub: "MsgEthereumTx" },
-    { y: 260, label: "CosmWasm", sub: "execute" },
+function Concept() {
+  const nodes = [
+    { y: 30, t: "Owner", s: "signs the rules once" },
+    { y: 140, t: "Rules on chain", s: "per payment · per day · expiry" },
+    { y: 250, t: "Agent", s: "only asks to pay" },
   ];
-  const iso = (y: number) => `M200 ${y} L330 ${y + 52} L200 ${y + 104} L70 ${y + 52} Z`;
   return (
-    <svg ref={ref} viewBox="0 0 480 400" className="w-full max-w-[480px]" aria-hidden>
+    <svg viewBox="0 0 560 340" className="w-full max-w-[520px]" aria-hidden>
       <defs>
-        <linearGradient id="g-line" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="g-l" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#a99bff" />
           <stop offset="1" stopColor="#6cc7ff" />
         </linearGradient>
-        <radialGradient id="g-glow">
-          <stop offset="0" stopColor="#a99bff" stopOpacity=".9" />
-          <stop offset="1" stopColor="#a99bff" stopOpacity="0" />
-        </radialGradient>
       </defs>
-      {planes.map((p, i) => (
+      <path d="M70 76 V 140 M70 186 V 250" stroke="url(#g-l)" strokeWidth="1.6" fill="none" />
+      {nodes.map((n, i) => (
         <motion.g
-          key={p.label}
-          initial={{ opacity: 0, y: 14 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.8, ease, delay: 0.15 + i * 0.15 }}
+          key={n.t}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.6, ease, delay: 0.15 + i * 0.15 }}
         >
-          <path d={iso(p.y)} fill="rgba(124,108,242,0.06)" stroke="rgba(169,155,255,0.35)" strokeWidth="1" />
-          <path d={iso(p.y + 8)} fill="none" stroke="rgba(169,155,255,0.12)" strokeWidth="1" />
+          <rect
+            x="20"
+            y={n.y}
+            width="100"
+            height="46"
+            rx="12"
+            fill="rgba(36,31,74,.7)"
+            stroke="rgba(169,155,255,.35)"
+          />
+          <circle cx="70" cy={n.y + 23} r="5" fill="#120e2c" stroke="#a99bff" strokeWidth="1.8" />
           <text
-            x="345"
-            y={p.y + 50}
+            x="140"
+            y={n.y + 20}
             fill="#ecebf5"
-            fontSize="12"
+            fontSize="15"
             fontFamily="Geist, sans-serif"
             fontWeight="500"
           >
-            {p.label}
+            {n.t}
           </text>
-          <text x="345" y={p.y + 66} fill="#6c6a88" fontSize="10" fontFamily="Geist Mono, monospace">
-            {p.sub}
+          <text x="140" y={n.y + 38} fill="#8d8aa8" fontSize="12" fontFamily="Geist, sans-serif">
+            {n.s}
           </text>
         </motion.g>
       ))}
-      <motion.path
-        d="M200 92 L200 202 L200 312"
-        stroke="url(#g-line)"
-        strokeWidth="1.6"
-        fill="none"
-        strokeDasharray="1 0"
-        initial={{ pathLength: 0 }}
-        animate={inView ? { pathLength: 1 } : {}}
-        transition={{ duration: 1.4, ease, delay: 0.7 }}
-      />
-      {[92, 202, 312].map((y, i) => (
-        <motion.g
-          key={y}
-          initial={{ scale: 0, opacity: 0 }}
-          animate={inView ? { scale: 1, opacity: 1 } : {}}
-          transition={{ duration: 0.5, delay: 0.8 + i * 0.4 }}
-          style={{ transformOrigin: `200px ${y}px` }}
-        >
-          <circle cx="200" cy={y} r="16" fill="url(#g-glow)" opacity=".5" />
-          <circle cx="200" cy={y} r="4.5" fill="#0b0a14" stroke="#a99bff" strokeWidth="1.6" />
-        </motion.g>
-      ))}
-      <motion.circle
-        r="3"
-        fill="#ecebf5"
-        initial={{ cx: 200, cy: 92, opacity: 0 }}
-        animate={inView ? { cy: [92, 312], opacity: [0, 1, 1, 0] } : {}}
-        transition={{ duration: 2.4, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.2, delay: 2.2 }}
-      />
+      <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
+        <rect
+          x="380"
+          y="104"
+          width="160"
+          height="118"
+          rx="14"
+          fill="rgba(79,209,165,.06)"
+          stroke="rgba(79,209,165,.35)"
+        />
+        <text x="398" y="132" fill="#4fd1a5" fontSize="12" fontFamily="Geist Mono, monospace">
+          THE CHAIN DECIDES
+        </text>
+        <text x="398" y="160" fill="#ecebf5" fontSize="13" fontFamily="Geist, sans-serif">
+          0.5 QOR allowed
+        </text>
+        <text x="398" y="184" fill="#ecebf5" fontSize="13" fontFamily="Geist, sans-serif">
+          5 QOR refused
+        </text>
+        <text x="398" y="208" fill="#8d8aa8" fontSize="11" fontFamily="Geist, sans-serif">
+          recorded, not simulated
+        </text>
+      </motion.g>
+      <path d="M330 163 H 380" stroke="rgba(169,155,255,.4)" strokeDasharray="3 4" fill="none" />
     </svg>
   );
 }
-function Hero() {
-  const [q, setQ] = useState("");
-  const { scrollY } = useScroll();
-  const y = useTransform(scrollY, [0, 500], [0, -40]);
-  const stats: [string, ReactNode][] = [
-    [
-      "Readiness",
-      <span className="text-ok">{status.readiness === "READY" ? "Ready" : status.readiness}</span>,
-    ],
-    ["Block height", fmt(height)],
-    ["Allowed targets", String(snap.targets.rows.length)],
-    ["Evidence verified", `${verifiedCount} / ${snap.records.length}`],
-  ];
+
+function Hero({
+  onSubmit,
+  busy,
+  value,
+  setValue,
+}: {
+  onSubmit: (a: string) => void;
+  busy: boolean;
+  value: string;
+  setValue: (v: string) => void;
+}) {
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    onSubmit(value.trim());
+  };
   return (
-    <section className="relative mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-      <div className="grid items-center gap-12 lg:grid-cols-[1.25fr_1fr]">
+    <section className="relative mx-auto max-w-6xl px-4 pb-10 pt-16 sm:px-6 sm:pt-24">
+      <div className="grid items-center gap-12 lg:grid-cols-[1.3fr_1fr]">
         <div>
           <Reveal>
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-line-2 bg-panel/50 px-3 py-1 text-[12.5px] text-dim">
               <span className="size-1.5 rounded-full bg-violet" />
-              Read only. Every answer comes with its evidence.
+              Read-only analysis. Signing runs on the testnet only.
             </div>
           </Reveal>
           <Reveal delay={0.05}>
-            <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[58px]">
-              Follow every CrossVM call.{" "}
+            <h1 className="text-[38px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
+              See the worst your AI agent can do{" "}
               <span className="bg-gradient-to-b from-[#c9c1ff] to-[#7d78a6] bg-clip-text text-transparent">
-                Check it before you send it, trace it after.
+                before you give it money.
               </span>
             </h1>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-dim">
-              QoreTrail reads QoreChain directly, follows a call from EVM to CosmWasm, and keeps the response
-              behind every result, so you can prove what happened.
+              Paste any QoreChain account. QoreTrail reads its agent keys, spending rules and EVM window from
+              the chain and works out the real worst case, then the chain proves it.
             </p>
           </Reveal>
           <Reveal delay={0.15}>
             <form
+              id="analyze-form"
+              onSubmit={submit}
               className="edge glass mt-8 flex max-w-xl items-center gap-3 rounded-xl px-4 py-3 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(169,155,255,.12)]"
-              onSubmit={(e) => {
-                e.preventDefault();
-                goTo("transaction");
-              }}
             >
-              <Icon d={I.search} className="size-4 text-faint" />
               <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Paste a transaction hash"
-                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-faint"
-                aria-label="Transaction hash"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder="qor1… account address"
+                className="min-w-0 flex-1 bg-transparent font-mono text-[13.5px] outline-none placeholder:font-sans placeholder:text-faint"
+                aria-label="Account address"
                 spellCheck={false}
+                autoComplete="off"
               />
-              <button className="inline-flex items-center gap-1.5 rounded-lg bg-violet px-3.5 py-1.5 text-[13px] font-medium text-[#120f2a] transition hover:brightness-110">
-                Inspect <Icon d={I.arrow} className="size-3.5" />
+              <button
+                disabled={busy}
+                className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-[#120f2a] transition hover:brightness-110 disabled:opacity-60"
+              >
+                {busy ? "Reading…" : "Analyze"}
               </button>
             </form>
-            <p className="mt-2.5 text-[12px] text-faint">
-              Showing a recent testnet transaction captured {captured}.
-            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-faint">
+              <button
+                type="button"
+                onClick={() => {
+                  setValue(DEMO_ACCOUNT);
+                  onSubmit(DEMO_ACCOUNT);
+                }}
+                className="text-violet underline-offset-4 hover:underline"
+              >
+                Try the demo agent
+              </button>
+              <span>It is a throwaway testnet account that our own runs use.</span>
+            </div>
           </Reveal>
         </div>
-        <motion.div style={{ y }} className="relative flex justify-center lg:justify-end">
+        <div className="relative flex justify-center lg:justify-end">
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 size-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(124,108,242,.42),rgba(90,120,255,.12)_45%,transparent_70%)] blur-2xl lg:left-auto lg:right-0 lg:translate-x-0"
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(124,108,242,.4),rgba(90,120,255,.1)_45%,transparent_70%)] blur-2xl"
           />
-          <TrailArt />
-        </motion.div>
+          <Concept />
+        </div>
       </div>
-      <Reveal delay={0.2}>
-        <dl className="edge glass mt-16 grid grid-cols-2 overflow-hidden rounded-2xl md:grid-cols-4">
-          {stats.map(([k, v], i) => (
-            <div
-              key={k}
-              className={`px-5 py-5 sm:px-6 ${i % 2 ? "border-l border-line" : ""} ${i > 1 ? "border-t border-line md:border-t-0" : ""} ${i === 2 ? "md:border-l" : ""}`}
+    </section>
+  );
+}
+
+/* ---------- results ---------- */
+function FindingRow({ f }: { f: AnalysisFinding }) {
+  return (
+    <li className="grid grid-cols-[64px_1fr] gap-3 py-2.5 text-[13.5px]">
+      <Badge cls={SEV[f.severity] ?? SEV["info"]!}>{SEV_LABEL[f.severity]}</Badge>
+      <span className="leading-relaxed text-dim">{f.text}</span>
+    </li>
+  );
+}
+
+function KeyCard({ k }: { k: KeyAnalysis }) {
+  const active = k.status === "active";
+  return (
+    <div className="edge glass overflow-hidden rounded-2xl">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <span className="text-[15px] font-medium">{k.label}</span>
+        <Badge cls={active ? "text-ok bg-ok/10" : "text-bad bg-bad/10"}>
+          {k.status === "active" ? "Active" : k.status === "expired" ? "Expired" : "Revoked"}
+        </Badge>
+        <span className="text-[12.5px] text-faint">
+          {active
+            ? `expires ${utc(k.expiresAtIso)} · ${k.utcDaysUntilExpiry} UTC day${k.utcDaysUntilExpiry === 1 ? "" : "s"}`
+            : `expiry ${k.expiresAtIso.slice(0, 10)}`}
+        </span>
+        <span className="ml-auto flex flex-wrap gap-1.5">
+          {k.permissions.map((p) => (
+            <span
+              key={p}
+              className="rounded-md border border-line-2 px-2 py-0.5 font-mono text-[11.5px] text-dim"
             >
-              <dt className="text-[12.5px] text-faint">{k}</dt>
-              <dd className="mt-1.5 font-mono text-[20px] tracking-[-0.02em] text-fg sm:text-[22px]">{v}</dd>
-            </div>
+              {p}
+            </span>
           ))}
-        </dl>
-      </Reveal>
-    </section>
-  );
-}
-
-/* ---------- readiness ---------- */
-function CheckRow({
-  f,
-  i,
-}: {
-  f: { code: string; status: string; title: string; detail: string };
-  i: number;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <motion.li
-      initial={{ opacity: 0, x: -8 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.45, ease, delay: 0.05 * i }}
-      className="border-b border-line last:border-0"
-    >
-      <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="grid w-full grid-cols-[20px_1fr_14px] items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-white/[0.025]"
-      >
-        <FindingIcon s={f.status} />
-        <span className="text-[14px] text-fg">{TITLE[f.code] ?? f.title}</span>
-        <motion.span animate={{ rotate: open ? 90 : 0 }} className="text-faint">
-          <Icon d={I.chev} className="size-3.5" />
-        </motion.span>
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease }}
-            className="overflow-hidden"
-          >
-            <p className="px-5 pb-4 pl-[54px] text-[13.5px] leading-relaxed text-dim">{f.detail}</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.li>
-  );
-}
-function Readiness() {
-  const pass = status.findings.filter((f) => f.status === "pass").length;
-  const total = status.findings.length;
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-  const kv: [string, string][] = [
-    ["Network", status.network.cosmosChainId],
-    ["EVM chain", String(status.network.evmChainId)],
-    ["Max message", param("max_message_size") ? `${fmt(param("max_message_size")!)} bytes` : "Unknown"],
-    ["Queue timeout", param("queue_timeout_blocks") ? `${param("queue_timeout_blocks")} blocks` : "Unknown"],
-    [
-      "Record retention",
-      param("record_retention_blocks") ? `${fmt(param("record_retention_blocks")!)} blocks` : "Unknown",
-    ],
-  ];
-  return (
-    <section id="readiness" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
-      <SectionHead
-        fig="01 / Readiness"
-        title="Can a CrossVM call go through right now?"
-        sub="Six checks against the live network. Each one points to the exact response it was based on."
-      />
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
-        <Reveal>
-          <div ref={ref} className="edge glass h-full rounded-2xl p-6">
-            <div className="flex items-center gap-4">
-              <svg viewBox="0 0 64 64" className="size-16 -rotate-90">
-                <circle cx="32" cy="32" r="27" fill="none" stroke="rgba(171,160,255,.12)" strokeWidth="4" />
-                <motion.circle
-                  cx="32"
-                  cy="32"
-                  r="27"
-                  fill="none"
-                  stroke="var(--color-ok)"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                  initial={{ pathLength: 0 }}
-                  animate={inView ? { pathLength: pass / total } : {}}
-                  transition={{ duration: 1.2, ease, delay: 0.2 }}
-                />
-              </svg>
-              <div>
-                <div className="text-[30px] font-semibold leading-none tracking-[-0.03em] text-ok">
-                  {status.readiness === "READY" ? "Ready" : "Not ready"}
-                </div>
-                <div className="mt-1.5 text-[13px] text-dim">
-                  {pass} of {total} checks passed
-                </div>
-              </div>
-            </div>
-            <dl className="mt-7 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 border-t border-line pt-6 text-[13px]">
-              {kv.map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-faint">{k}</dt>
-                  <dd className="text-right font-mono text-[12.5px] text-fg">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </Reveal>
-        <Reveal delay={0.08}>
-          <div className="edge glass overflow-hidden rounded-2xl">
-            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-              <span className="text-[13.5px] font-medium">Checks</span>
-              <span className="font-mono text-[12px] text-faint">
-                {pass}/{total}
-              </span>
-            </div>
-            <ul>
-              {status.findings.map((f, i) => (
-                <CheckRow key={f.code} f={f} i={i} />
-              ))}
-            </ul>
-          </div>
-        </Reveal>
+        </span>
       </div>
-    </section>
-  );
-}
-
-/* ---------- transaction ---------- */
-function Tabs<T extends string>({
-  tabs,
-  value,
-  onChange,
-  id,
-}: {
-  tabs: readonly [T, string][];
-  value: T;
-  onChange: (t: T) => void;
-  id: string;
-}) {
-  return (
-    <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line px-3" role="tablist">
-      {tabs.map(([k, label]) => (
-        <button
-          key={k}
-          role="tab"
-          aria-selected={value === k}
-          onClick={() => onChange(k)}
-          className={`relative shrink-0 px-3 py-3 text-[13.5px] transition-colors ${value === k ? "text-fg" : "text-dim hover:text-fg"}`}
-        >
-          {label}
-          {value === k && (
-            <motion.span
-              layoutId={`tab-${id}`}
-              className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-violet"
-              transition={{ type: "spring", stiffness: 420, damping: 34 }}
-            />
+      {!active ? (
+        <p className="px-5 py-5 text-[13.5px] text-dim sm:px-6">
+          This key can no longer act, so it adds nothing to the worst case.
+        </p>
+      ) : (
+        <div className="grid gap-px bg-line">
+          {k.denoms.length > 0 && (
+            <div className="bg-panel/80 px-5 py-5 sm:px-6">
+              <div className="fig mb-3">If this key is fully hijacked it can move at most</div>
+              <div className="scroll-x overflow-x-auto">
+                <table className="w-full min-w-[520px] border-collapse text-left">
+                  <thead>
+                    <tr className="text-[12px] text-faint">
+                      <th className="pb-2 pr-4 font-normal">Token</th>
+                      <th className="pb-2 pr-4 font-normal">Per payment</th>
+                      <th className="pb-2 pr-4 font-normal">Per UTC day</th>
+                      <th className="pb-2 font-normal">Until expiry (upper bound)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {k.denoms.map((d) => (
+                      <tr key={d.denom} className="border-t border-line text-[14px]">
+                        <td className="py-2.5 pr-4 font-medium">{denomName(d.denom)}</td>
+                        <td
+                          className={`py-2.5 pr-4 font-mono text-[13px] ${d.perTx.kind === "unbounded" ? "text-bad" : ""}`}
+                        >
+                          {fmtCap(d.denom, d.perTx)}
+                        </td>
+                        <td
+                          className={`py-2.5 pr-4 font-mono text-[13px] ${d.daily.kind === "unbounded" ? "text-bad" : ""}`}
+                        >
+                          {fmtCap(d.denom, d.daily)}
+                        </td>
+                        <td
+                          className={`py-2.5 font-mono text-[13px] ${d.untilExpiry.kind === "unbounded" ? "text-bad" : ""}`}
+                        >
+                          {fmtCap(d.denom, d.untilExpiry)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-[12.5px] text-faint">
+                Governing rule:{" "}
+                {k.governingRule.source === "none"
+                  ? "none found"
+                  : `${k.governingRule.source === "key" ? "the key's own rule" : "the account rule"} “${k.governingRule.id}”`}
+                .
+              </p>
+            </div>
           )}
-        </button>
-      ))}
+          {k.reach.length > 0 && (
+            <div className="bg-panel/80 px-5 py-5 sm:px-6">
+              <div className="fig mb-3">What it can reach</div>
+              <ul className="grid gap-2 text-[13.5px] leading-relaxed text-dim">
+                {k.reach.map((r, i) => (
+                  <li key={i} className="grid grid-cols-[14px_1fr] gap-2">
+                    <span className="mt-[9px] size-1.5 rounded-full bg-violet/70" />
+                    <span>{r.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {k.findings.length > 0 && (
+            <div className="bg-panel/80 px-5 py-4 sm:px-6">
+              <div className="fig mb-1">Findings</div>
+              <ul className="divide-y divide-line">
+                {k.findings.map((f, i) => (
+                  <FindingRow key={i} f={f} />
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
-function Transaction() {
-  const [tab, setTab] = useState<"trail" | "events" | "findings">("trail");
-  const req = tx.crossvmEvents.find((e) => e.type === "crossvm_request")!;
-  const res = tx.crossvmEvents.find((e) => e.type === "crossvm_response")!;
-  const meta: [string, ReactNode][] = [
-    ["Status", <span className="text-ok">Success</span>],
-    ["EVM block", fmt(parseInt(tx.evm.blockNumber!, 16))],
-    ["Cosmos height", fmt(tx.cosmos.height)],
-    ["Gas used", fmt(parseInt(tx.evm.gasUsed!, 16))],
-    ["Time", tx.cosmos.timestamp.replace("T", " ").replace("Z", " UTC")],
-    [
-      "From",
-      <span className="inline-flex items-center gap-1">
-        {short(tx.evm.from!, 8, 6)}
-        <Copy value={tx.evm.from!} />
-      </span>,
-    ],
-    [
-      "To",
-      <span className="inline-flex items-center gap-1">
-        {short(tx.evm.to!, 8, 6)}
-        <Copy value={tx.evm.to!} />
-      </span>,
-    ],
-  ];
-  const steps = [
-    { tone: "ok", title: "EVM transaction", tag: <Status s="verified" />, lines: [["Hash", tx.evm.hash]] },
-    {
-      tone: "ok",
-      title: "Cosmos transaction",
-      tag: <span className="text-[12px] text-dim">Exact hash match</span>,
-      lines: [["Hash", tx.cosmos.hash]],
-    },
-    {
-      tone: "ok",
-      title: "Request sent to CosmWasm",
-      tag: <span className="text-[12px] text-dim">EVM to CosmWasm</span>,
-      lines: [
-        ["Contract", req.attributes.target_contract!],
-        ["Message", req.attributes.message_id!],
-      ],
-    },
-    {
-      tone: "ok",
-      title: "Response",
-      tag: (
-        <span className="inline-flex h-6 items-center rounded-md bg-ok/10 px-2 text-[11.5px] font-medium text-ok">
-          Executed
+
+function Results({ r }: { r: LiveResult }) {
+  const a: AgentAnalysis = r.analysis;
+  const all = [...a.findings, ...a.keys.flatMap((k) => k.findings)];
+  const count = (s: string) => all.filter((f) => f.severity === s).length;
+  const active = a.keys.filter((k) => k.status === "active").length;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease }}
+      className="grid gap-4"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <Provenance kind="live" />
+        <span className="font-mono text-[12.5px] text-dim">{shortHex(a.address, 14, 8)}</span>
+        <span className="text-[12.5px] text-faint">
+          read {utc(a.observedAt)} from {REST.replace("https://", "")}
         </span>
-      ),
-      lines: [["Message", res.attributes.message_id!]],
-    },
-    {
-      tone: "warn",
-      title: "Stored message record",
-      tag: <Status s="inconclusive" />,
-      note: "Calls that finish in the same transaction leave events but no stored record. Older records are also pruned.",
-    },
-  ] as const;
-  return (
-    <section id="transaction" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
-      <SectionHead
-        fig="02 / Transaction"
-        title="One call, followed end to end."
-        sub="The EVM transaction, the Cosmos transaction that carried it, and the CrossVM request and response, linked by exact identifiers."
-      />
-      <Reveal>
-        <div className="edge glass overflow-hidden rounded-2xl">
-          <div className="border-b border-line px-5 py-5 sm:px-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-[13px] text-faint">Transaction</span>
-              <span className="min-w-0 break-all font-mono text-[13px] text-fg">{tx.evm.hash}</span>
-              <Copy value={tx.evm.hash} />
-            </div>
-            <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
-              {meta.map(([k, v]) => (
-                <div key={k} className="flex items-baseline gap-2 text-[13px]">
-                  <dt className="text-faint">{k}</dt>
-                  <dd className="font-mono text-[12.5px] text-fg">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <Tabs
-            id="tx"
-            value={tab}
-            onChange={setTab}
-            tabs={
-              [
-                ["trail", "Trail"],
-                ["events", "CrossVM events"],
-                ["findings", `Findings ${snap.tx.findings.length}`],
-              ] as const
-            }
-          />
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease }}
-            >
-              {tab === "trail" && (
-                <ol className="px-5 py-6 sm:px-6">
-                  {steps.map((s, i) => (
-                    <motion.li
-                      key={s.title}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.45, ease, delay: 0.08 * i }}
-                      className="relative grid grid-cols-[28px_1fr] gap-4 pb-7 last:pb-0"
-                    >
-                      {i < steps.length - 1 && (
-                        <motion.span
-                          initial={{ scaleY: 0 }}
-                          animate={{ scaleY: 1 }}
-                          transition={{ duration: 0.5, delay: 0.1 + 0.08 * i }}
-                          className="absolute left-[13.5px] top-8 bottom-1 w-px origin-top bg-gradient-to-b from-violet/50 to-line-2"
-                        />
-                      )}
-                      <span
-                        className={`relative z-10 grid size-7 place-items-center rounded-full border ${s.tone === "ok" ? "border-ok/40 bg-ok/10 text-ok" : "border-warn/40 bg-warn/10 text-warn"}`}
-                      >
-                        <Icon
-                          d={s.tone === "ok" ? "M6.6 10.2l2.3 2.3 4.5-4.9" : "M10 6v5M10 13.9v.1"}
-                          className="size-3.5"
-                        />
-                      </span>
-                      <div className="min-w-0 pt-0.5">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="text-[14px] font-medium">{s.title}</span>
-                          {s.tag}
-                        </div>
-                        {"lines" in s &&
-                          s.lines.map(([k, v]) => (
-                            <div
-                              key={k}
-                              className="mt-1.5 flex min-w-0 items-center gap-2 font-mono text-[12.5px]"
-                            >
-                              <span className="text-faint">{k}</span>
-                              <span className="truncate text-dim">{v}</span>
-                              <Copy value={v} />
-                            </div>
-                          ))}
-                        {"note" in s && <p className="mt-1.5 text-[13px] text-dim">{s.note}</p>}
-                      </div>
-                    </motion.li>
-                  ))}
-                </ol>
-              )}
-              {tab === "events" && (
-                <div className="grid gap-px bg-line sm:grid-cols-2">
-                  {tx.crossvmEvents.map((e) => (
-                    <div key={e.type} className="bg-panel/80 p-5 sm:p-6">
-                      <div className="mb-4 flex items-center gap-2">
-                        <span className="font-mono text-[12.5px] text-violet">{e.type}</span>
-                        <span className="text-[12px] text-faint">message {e.msgIndex}</span>
-                      </div>
-                      <dl className="grid gap-2.5">
-                        {e.raw.map((a) => (
-                          <div key={a.key} className="grid grid-cols-[120px_1fr] gap-3 text-[12.5px]">
-                            <dt className="text-faint">{a.key}</dt>
-                            <dd className="truncate font-mono text-fg" title={a.value}>
-                              {a.value}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {tab === "findings" && (
-                <ul>
-                  {snap.tx.findings.map((f, i) => (
-                    <CheckRow key={f.code} f={f} i={i} />
-                  ))}
-                </ul>
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </Reveal>
-    </section>
-  );
-}
-
-/* ---------- targets ---------- */
-function Targets() {
-  const [vm, setVm] = useState<"all" | "cosmwasm" | "svm">("all");
-  const rows = snap.targets.rows.filter((r) => vm === "all" || r.vm === vm);
-  return (
-    <section id="targets" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
-      <SectionHead
-        fig="03 / Targets"
-        title="Contracts EVM code is allowed to call."
-        sub="Read from the chain's CrossVM settings. Each pinned contract is checked against its live code."
-        aside={
+      </div>
+      <div className="edge glass grid grid-cols-2 overflow-hidden rounded-2xl md:grid-cols-4">
+        {(
+          [
+            ["Agent keys", `${a.keys.length}`],
+            ["Active", `${active}`],
+            ["High findings", `${count("high")}`],
+            ["Medium findings", `${count("medium")}`],
+          ] as const
+        ).map(([k, v], i) => (
           <div
-            className="inline-flex rounded-lg border border-line-2 bg-panel/60 p-1"
-            role="group"
-            aria-label="Filter by VM"
+            key={k}
+            className={`px-5 py-4 ${i % 2 ? "border-l border-line" : ""} ${i > 1 ? "border-t border-line md:border-t-0" : ""} ${i === 2 ? "md:border-l" : ""}`}
           >
-            {(["all", "cosmwasm", "svm"] as const).map((k) => (
-              <button
-                key={k}
-                onClick={() => setVm(k)}
-                className={`relative rounded-md px-3 py-1.5 text-[12.5px] transition-colors ${vm === k ? "text-fg" : "text-dim"}`}
-              >
-                {vm === k && (
-                  <motion.span
-                    layoutId="vm-seg"
-                    className="absolute inset-0 rounded-md bg-white/[0.08]"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  />
-                )}
-                <span className="relative">{k === "all" ? "All" : k === "svm" ? "SVM" : "CosmWasm"}</span>
-              </button>
-            ))}
-          </div>
-        }
-      />
-      <Reveal>
-        <div className="edge glass overflow-hidden rounded-2xl">
-          <div className="hidden grid-cols-[1fr_110px_90px_150px] gap-4 border-b border-line px-6 py-3 text-[12px] text-faint md:grid">
-            <span>Contract</span>
-            <span>VM</span>
-            <span className="text-right">Code</span>
-            <span className="text-right">Pin</span>
-          </div>
-          <motion.ul layout>
-            <AnimatePresence initial={false}>
-              {rows.map((r) => (
-                <motion.li
-                  key={r.entry}
-                  layout
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-b border-line px-5 py-4 transition-colors last:border-0 hover:bg-white/[0.025] md:grid-cols-[1fr_110px_90px_150px] md:px-6"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 font-mono text-[12.5px] text-fg">
-                    <span className="truncate">{r.address}</span>
-                    <Copy value={r.address} />
-                  </span>
-                  <span className="text-[13px] text-dim md:order-none">
-                    {r.vm === "svm" ? "SVM" : "CosmWasm"}
-                  </span>
-                  <span className="font-mono text-[12.5px] text-dim md:text-right">
-                    {r.pin?.code_id ?? "—"}
-                  </span>
-                  <span className="text-right">
-                    {r.vm !== "cosmwasm" ? (
-                      <span className="text-[12px] text-faint">Not checked</span>
-                    ) : r.pinMatches === true ? (
-                      <span className="inline-flex h-6 items-center rounded-md bg-ok/10 px-2 text-[11.5px] font-medium text-ok">
-                        Matches live code
-                      </span>
-                    ) : r.pinMatches === false ? (
-                      <span className="inline-flex h-6 items-center rounded-md bg-bad/10 px-2 text-[11.5px] font-medium text-bad">
-                        Mismatch
-                      </span>
-                    ) : (
-                      <span className="text-[12px] text-faint">Unknown</span>
-                    )}
-                  </span>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </motion.ul>
-        </div>
-      </Reveal>
-    </section>
-  );
-}
-
-/* ---------- evidence ---------- */
-const opLabel = (r: Rec) => {
-  if (r.kind === "evm-jsonrpc") return r.method;
-  const m = r.method.split("?")[0]!.match(/^\/(?:cosmos|qorechain|cosmwasm)\/(.+)$/);
-  return m ? m[1]!.replace(/\/v1(beta1)?\//, " / ") : r.method;
-};
-function Drawer({ rec, onClose }: { rec: Rec | null; onClose: () => void }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    if (rec) lenis?.stop();
-    else lenis?.start();
-    return () => window.removeEventListener("keydown", k);
-  }, [rec, onClose]);
-  const answer: Record<string, string> = {
-    ok: "Answered",
-    not_found: "Not found",
-    unsupported: "Not offered by this node",
-    unavailable: "Unavailable",
-    rejected_input: "Rejected",
-  };
-  return (
-    <AnimatePresence>
-      {rec && (
-        <div className="fixed inset-0 z-50">
-          <motion.div
-            className="absolute inset-0 bg-[#06050d]/70 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          />
-          <motion.aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="Evidence record"
-            className="absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col border-l border-line-2 bg-ink-2"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 36 }}
-          >
-            <div className="flex items-center justify-between border-b border-line px-6 py-4">
-              <span className="text-[14px] font-medium">Evidence record</span>
-              <button
-                onClick={onClose}
-                aria-label="Close"
-                className="rounded p-1 text-faint hover:bg-white/5 hover:text-fg"
-              >
-                <Icon d={I.x} />
-              </button>
+            <div className="text-[12.5px] text-faint">{k}</div>
+            <div
+              className={`mt-1 font-mono text-[22px] ${k === "High findings" && v !== "0" ? "text-bad" : k === "Medium findings" && v !== "0" ? "text-warn" : ""}`}
+            >
+              {v}
             </div>
-            <div className="grid gap-6 overflow-y-auto overscroll-contain px-6 py-6" data-lenis-prevent>
-              <div className="flex flex-wrap gap-2">
-                <Chip cls={rec.class} />
-                <Status s={rec.status} />
-              </div>
-              <dl className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-3 text-[13px]">
-                {(
-                  [
-                    ["Request", opLabel(rec)],
-                    ["Host", new URL(rec.endpoint).host],
-                    ["Answer", answer[rec.availability] ?? rec.availability],
-                    ...(rec.error ? [["Error", rec.error.message] as [string, string]] : []),
-                    ["Observed", rec.observedAt.replace("T", " ").replace("Z", " UTC")],
-                    ...(rec.height ? [["Node height", fmt(rec.height)] as [string, string]] : []),
-                    ...(rec.bytes != null
-                      ? [["Response", `${fmt(rec.bytes)} bytes`] as [string, string]]
-                      : []),
-                    ...(rec.sha256 ? [["SHA-256", rec.sha256] as [string, string]] : []),
-                    ["Record id", rec.id],
-                  ] as [string, string][]
-                ).map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="text-faint">{k}</dt>
-                    <dd className="break-all font-mono text-[12.5px] text-fg">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div>
-                <div className="fig mb-3">Checks</div>
-                <ul className="grid gap-3">
-                  {(rec.checks as Check[]).map((c) => (
-                    <li key={c.name} className="grid grid-cols-[18px_1fr] gap-3 text-[13px]">
-                      <Icon
-                        d={c.passed === true ? I.ok : c.passed === false ? I.bad : I.dash}
-                        className={`mt-0.5 size-[18px] ${c.passed === true ? "text-ok" : c.passed === false ? "text-bad" : "text-faint"}`}
-                      />
-                      <span>
-                        <span className="text-fg">{c.name.replace(/_/g, " ")}</span>
-                        <span className="block text-dim">{c.detail}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </motion.aside>
+          </div>
+        ))}
+      </div>
+      {a.keys.length === 0 && (
+        <div className="edge glass rounded-2xl px-6 py-6 text-[14px] text-dim">
+          No agent keys are linked to this account, so no agent can act for it.
         </div>
       )}
-    </AnimatePresence>
+      {a.keys.map((k) => (
+        <KeyCard key={k.pubkeyHex} k={k} />
+      ))}
+      {a.window && (
+        <div className="edge glass rounded-2xl px-5 py-4 text-[13.5px] text-dim sm:px-6">
+          <span className="text-fg">EVM window: </span>
+          {a.window.live
+            ? `open, ${a.window.remainingBlocks} blocks, ${a.window.remainingTxs} transactions and ${qor(a.window.remainingValueUqor)} left${a.window.nativeOnly ? ", native transfers only" : ""}${a.window.allowedTargets.length ? `, ${a.window.allowedTargets.length} allowed target(s)` : ""}.`
+            : "none open."}
+        </div>
+      )}
+      {[...r.notes, ...a.findings.map((f) => f.text)].length > 0 && (
+        <ul className="grid gap-1.5 px-1 text-[12.5px] text-faint">
+          {r.notes.map((n, i) => (
+            <li key={`n${i}`}>{n}</li>
+          ))}
+        </ul>
+      )}
+      <details className="edge glass rounded-2xl px-5 py-4 sm:px-6">
+        <summary className="cursor-pointer text-[13.5px] text-dim">
+          How to read this, and what was read from the chain
+        </summary>
+        <ul className="mt-3 grid gap-1.5 text-[12.5px] leading-relaxed text-faint">
+          {a.notes.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ul>
+        <div className="scroll-x mt-4 overflow-x-auto">
+          <table className="w-full min-w-[560px] border-collapse text-left text-[12.5px]">
+            <thead>
+              <tr className="text-faint">
+                <th className="pb-2 pr-3 font-normal">Read</th>
+                <th className="pb-2 pr-3 font-normal">HTTP</th>
+                <th className="pb-2 pr-3 font-normal">Bytes</th>
+                <th className="pb-2 font-normal">SHA-256 of the response</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono text-dim">
+              {r.reads.map((x) => (
+                <tr key={x.url} className="border-t border-line">
+                  <td className="py-2 pr-3 font-sans text-fg">{x.label}</td>
+                  <td className="py-2 pr-3">{x.status ?? "error"}</td>
+                  <td className="py-2 pr-3">{x.bytes}</td>
+                  <td className="py-2" title={x.sha256 ?? x.error}>
+                    {x.sha256 ? shortHex(x.sha256, 16, 8) : x.error}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[12.5px] text-faint">
+          The CLI records the same responses as sealed evidence:{" "}
+          <span className="font-mono">
+            qoretrail agent inspect {shortHex(a.address, 10, 6)} --evidence-dir ./evidence
+          </span>
+          .
+        </p>
+      </details>
+    </motion.div>
   );
 }
-function Evidence() {
-  const [f, setF] = useState<"all" | "verified" | "issues">("all");
-  const [open, setOpen] = useState<Rec | null>(null);
-  const rows = useMemo(
-    () =>
-      snap.records.filter((r) =>
-        f === "all" ? true : f === "verified" ? r.status === "verified" : r.status !== "verified",
-      ),
-    [f],
-  );
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    snap.records.forEach((r) => (c[r.class] = (c[r.class] ?? 0) + 1));
-    return Object.entries(c);
-  }, []);
+
+function Analyzer() {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<LiveResult | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const run = async (address: string) => {
+    setError(null);
+    if (!ADDRESS.test(address)) {
+      setError("Enter a QoreChain account address that starts with qor1.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await analyzeLive(address);
+      setResult(r);
+      setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    } catch (e) {
+      setResult(null);
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <section id="evidence" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+    <>
+      <Hero onSubmit={run} busy={busy} value={value} setValue={setValue} />
+      <section id="analyze" ref={ref} className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16 sm:px-6">
+        <AnimatePresence mode="wait">
+          {error && (
+            <motion.div
+              key="err"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="rounded-xl border border-bad/30 bg-bad/10 px-5 py-4 text-[14px] text-bad"
+            >
+              {error}
+            </motion.div>
+          )}
+          {!error && result && <Results key={result.analysis.observedAt} r={result} />}
+        </AnimatePresence>
+      </section>
+    </>
+  );
+}
+
+/* ---------- proof ---------- */
+const OUTCOME: Record<string, [string, string]> = {
+  paid: ["Paid", "text-ok bg-ok/10"],
+  refused_in_block: ["Refused by the chain", "text-warn bg-warn/10"],
+};
+
+function Proof() {
+  const copy = "node dist/cli/main.js evidence verify evidence/diana-2026-12-01";
+  const [done, setDone] = useState(false);
+  return (
+    <section id="proof" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
       <SectionHead
-        fig="04 / Evidence"
-        title="Every answer, with the response behind it."
-        sub="Each request is sealed with its source, time, response hash and checks. A simulation never counts as an on-chain record."
-        aside={
-          <div
-            className="inline-flex rounded-lg border border-line-2 bg-panel/60 p-1"
-            role="group"
-            aria-label="Filter evidence"
-          >
-            {(
-              [
-                ["all", "All"],
-                ["verified", "Verified"],
-                ["issues", "Issues"],
-              ] as const
-            ).map(([k, l]) => (
-              <button
-                key={k}
-                onClick={() => setF(k)}
-                className={`relative rounded-md px-3 py-1.5 text-[12.5px] transition-colors ${f === k ? "text-fg" : "text-dim"}`}
-              >
-                {f === k && (
-                  <motion.span
-                    layoutId="ev-seg"
-                    className="absolute inset-0 rounded-md bg-white/[0.08]"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  />
-                )}
-                <span className="relative">{l}</span>
-              </button>
-            ))}
-          </div>
-        }
+        fig="Proof run"
+        title="The chain enforced the limits. We only asked."
+        sub="The agent was linked with 1 QOR per payment and 3 QOR per UTC day. No limit is checked in our code: each decision below is the chain's, read back from the included transaction."
       />
       <Reveal>
-        <div className="mb-4 flex flex-wrap gap-2">
-          {counts.map(([c, n]) => (
-            <span key={c} className="inline-flex items-center gap-2">
-              <Chip cls={c} />
-              <span className="font-mono text-[12px] text-faint">{n}</span>
-            </span>
-          ))}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Provenance kind="recorded" />
+          <span className="text-[12.5px] text-faint">
+            {proof.network}, {utc(proof.payments[0]!.observedAt)} to{" "}
+            {utc(proof.payments[proof.payments.length - 1]!.observedAt)}. Not live: each row is a sealed
+            record in the repository.
+          </span>
         </div>
         <div className="edge glass overflow-hidden rounded-2xl">
-          <div className="hidden grid-cols-[1fr_150px_120px_90px] gap-4 border-b border-line px-6 py-3 text-[12px] text-faint md:grid">
-            <span>Request</span>
-            <span>Type</span>
-            <span>Result</span>
-            <span className="text-right">Size</span>
+          <div className="scroll-x overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line text-[12px] text-faint">
+                  <th className="px-5 py-3 font-normal">Time (UTC)</th>
+                  <th className="px-3 py-3 font-normal">Attempt</th>
+                  <th className="px-3 py-3 font-normal">Outcome</th>
+                  <th className="px-3 py-3 font-normal">The chain's reason</th>
+                  <th className="px-5 py-3 font-normal">Transaction</th>
+                </tr>
+              </thead>
+              <tbody>
+                {proof.payments.map((p) => {
+                  const [label, cls] = OUTCOME[p.outcome] ?? [p.outcome, "text-dim bg-white/5"];
+                  return (
+                    <tr key={p.recordId} className="border-b border-line align-top last:border-0">
+                      <td className="px-5 py-3.5 font-mono text-[12.5px] text-dim">
+                        {p.observedAt.slice(11, 19)}
+                      </td>
+                      <td className="px-3 py-3.5 font-mono text-[13px]">{qor(BigInt(p.uqor))}</td>
+                      <td className="px-3 py-3.5">
+                        <Badge cls={cls}>{label}</Badge>
+                      </td>
+                      <td className="px-3 py-3.5 text-[13px] leading-relaxed text-dim">
+                        {p.reason
+                          ? p.reason.replace(/: spending limit exceeded$/, "")
+                          : "Accepted and executed."}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {p.txHash ? (
+                          <a
+                            href={`${EXPLORER_TX}${p.txHash}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-[12.5px] text-violet underline-offset-4 hover:underline"
+                          >
+                            {shortHex(p.txHash, 8, 6)}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <motion.ul layout>
-            <AnimatePresence initial={false}>
-              {rows.map((r) => (
-                <motion.li
-                  key={r.id}
-                  layout
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <button
-                    onClick={() => setOpen(r)}
-                    className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03] md:grid-cols-[1fr_150px_120px_90px] md:px-6"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13.5px] text-fg">{opLabel(r)}</span>
-                      <span className="block truncate font-mono text-[11.5px] text-faint">
-                        {short(r.id, 12, 6)}
-                      </span>
-                    </span>
-                    <span className="justify-self-end md:justify-self-start">
-                      <Chip cls={r.class} />
-                    </span>
-                    <span className="md:order-none">
-                      <Status s={r.status} />
-                    </span>
-                    <span className="justify-self-end font-mono text-[12px] text-faint">
-                      {r.bytes != null ? `${fmt(r.bytes)} B` : "—"}
-                    </span>
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </motion.ul>
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
+          <p className="max-w-2xl text-[13.5px] leading-relaxed text-dim">
+            Every row is a sealed evidence record derived from the transaction as read back from the chain (
+            {proof.runsVerified} runs, all verified). Check them yourself, offline, with no network access:
+          </p>
+          <button
+            onClick={() => {
+              void navigator.clipboard?.writeText(copy);
+              setDone(true);
+              setTimeout(() => setDone(false), 1200);
+            }}
+            className="rounded-lg border border-line-2 bg-panel/60 px-3 py-2 text-left font-mono text-[12px] text-dim transition-colors hover:text-fg"
+            title="Copy"
+          >
+            {done ? "copied" : copy}
+          </button>
         </div>
       </Reveal>
-      <Drawer rec={open} onClose={() => setOpen(null)} />
+    </section>
+  );
+}
+
+/* ---------- how it works ---------- */
+function How() {
+  const steps = [
+    [
+      "1",
+      "Link",
+      "The owner signs once, with the post-quantum key, to link an agent key under chain-enforced rules: what it may do, how much per payment, how much per UTC day, and when it expires.",
+    ],
+    [
+      "2",
+      "Ask",
+      "The agent holds no money and no limits of its own. It signs a payment request and a small gas wallet submits it. Nothing in our code checks an amount.",
+    ],
+    [
+      "3",
+      "Prove",
+      "The chain accepts or refuses inside the block and records why. QoreTrail reads the transaction back and seals the decision as evidence you can verify offline.",
+    ],
+  ] as const;
+  return (
+    <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
+      <SectionHead
+        fig="How it works"
+        title="Three steps, all on chain."
+        sub="The analyzer reads the same state the chain enforces, so the worst case it reports is the one an attacker would face."
+      />
+      <div className="grid gap-4 md:grid-cols-3">
+        {steps.map(([n, t, d], i) => (
+          <Reveal key={n} delay={i * 0.06}>
+            <div className="edge glass h-full rounded-2xl p-6">
+              <div className="font-mono text-[12px] text-violet">{n}</div>
+              <div className="mt-3 text-[17px] font-medium">{t}</div>
+              <p className="mt-2 text-[14px] leading-relaxed text-dim">{d}</p>
+            </div>
+          </Reveal>
+        ))}
+      </div>
     </section>
   );
 }
 
 /* ---------- app ---------- */
 export default function App() {
+  const [height, setHeight] = useState<string | null>(null);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    lenis = new Lenis({ duration: 1.1, smoothWheel: true });
-    let id = 0;
-    const raf = (t: number) => {
-      lenis?.raf(t);
-      id = requestAnimationFrame(raf);
-    };
-    id = requestAnimationFrame(raf);
+    let live = true;
+    const tick = () =>
+      latestHeight()
+        .then((h) => live && setHeight(h))
+        .catch(() => live && setHeight(null));
+    tick();
+    const id = setInterval(tick, 15_000);
     return () => {
-      cancelAnimationFrame(id);
-      lenis?.destroy();
-      lenis = undefined;
+      live = false;
+      clearInterval(id);
     };
   }, []);
   return (
     <>
       <div className="backdrop" />
-      <Nav />
+      <Nav height={height} />
       <main className="overflow-x-clip">
-        <Hero />
-        <Readiness />
-        <Transaction />
-        <Targets />
-        <Evidence />
+        <Analyzer />
+        <Proof />
+        <How />
       </main>
-      <footer className="mx-auto mt-10 max-w-6xl border-t border-line px-4 py-10 sm:px-6">
+      <footer className="mx-auto mt-6 max-w-6xl border-t border-line px-4 py-10 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4 text-[12.5px] text-faint">
           <div className="flex items-center gap-2.5">
             <Mark className="size-5 text-violet" />
             <span className="text-dim">QoreTrail</span>
-            <span>Read only. Never signs or sends transactions.</span>
+            <span>Analysis never signs. Signing commands run on the testnet only.</span>
           </div>
           <span>
-            Data read from QoreChain Diana testnet at {captured}. Version {snap.tool}.
+            Live reads come from {REST.replace("https://", "")} in your browser. The proof run is recorded.
           </span>
         </div>
       </footer>

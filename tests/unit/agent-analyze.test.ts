@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { analyzeAgent, utcDaysUntil } from "../../src/agent/analyze.js";
+import { VALUE_PERMISSIONS as SDK_VALUE_PERMISSIONS } from "@qorechain/sdk";
+import { toFunctionSelector } from "viem";
+import {
+  RECIPIENT_FUNCTIONS,
+  VALUE_PERMISSIONS,
+  analyzeAgent,
+  utcDaysUntil,
+} from "../../src/agent/analyze.js";
 import type { AgentSnapshot, KeyView, RuleView } from "../../src/agent/model.js";
 
 // Test data only: hand-built snapshots with hand-computed expectations. Not network results.
@@ -194,5 +201,15 @@ describe("window", () => {
     );
     expect(a.window).toMatchObject({ live: true, remainingValueUqor: 2_000_000n, allowedTargets: [TOKEN] });
     expect(a.notes.join(" ")).toMatch(/not stated in the documentation/);
+  });
+});
+
+describe("constants mirrored from other packages", () => {
+  it("VALUE_PERMISSIONS equals the SDK's list", () => {
+    expect([...VALUE_PERMISSIONS]).toEqual([...SDK_VALUE_PERMISSIONS]);
+  });
+  it("every recipient-function selector matches its signature", () => {
+    for (const [selector, signature] of Object.entries(RECIPIENT_FUNCTIONS))
+      expect(toFunctionSelector(signature)).toBe(selector);
   });
 });

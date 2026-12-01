@@ -24,7 +24,7 @@ import { redact } from "../core/redact.js";
 import { sanitizeText } from "../core/text.js";
 import { packageVersion } from "../core/version.js";
 import { resolveNetwork, type NetworkConfig } from "../domain/networks.js";
-import { RunWriter } from "../evidence/run-dir.js";
+import { RunWriter, listRuns, verifyRun } from "../evidence/run-dir.js";
 import { TransportEvidence } from "../evidence/transport.js";
 
 export interface CliIo {
@@ -308,6 +308,41 @@ async function main(argv: string[]): Promise<void> {
           : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
       );
       exitCode = r.code === 0 ? 0 : 1;
+    });
+
+  const evidence = program
+    .command("evidence")
+    .description("list and verify saved evidence runs offline (no network access)");
+  evidence
+    .command("list")
+    .description("list the runs in an evidence directory")
+    .argument("<dir>", "the directory given to --evidence-dir")
+    .action((dir: string) => {
+      const runs = listRuns(dir);
+      if (g().json) io.out(JSON.stringify(runs, null, 2) + "\n");
+      else for (const r of runs) io.out(`${r.runId}  ${r.complete ? "complete" : "INCOMPLETE"}\n`);
+      exitCode = 0;
+    });
+  evidence
+    .command("verify")
+    .description("check a run's manifest, raw responses, record formats and content-addressed ids")
+    .argument("<dir>", "the directory given to --evidence-dir")
+    .argument("[run]", "one run id; default: every run")
+    .action((dir: string, run?: string) => {
+      const ids = run ? [run] : listRuns(dir).map((r) => r.runId);
+      if (ids.length === 0) throw new InputError(`No runs found in ${dir}.`);
+      let bad = 0;
+      const results = ids.map((id) => ({ run: id, ...verifyRun(dir, id) }));
+      for (const r of results) if (!r.ok) bad++;
+      if (g().json) io.out(JSON.stringify(results, null, 2) + "\n");
+      else {
+        for (const r of results)
+          io.out(
+            `${r.ok ? "ok      " : "FAILED  "}${r.run}${r.ok ? "" : `\n  - ${r.problems.join("\n  - ")}`}\n`,
+          );
+        io.out(`${results.length - bad} of ${results.length} run(s) verified\n`);
+      }
+      exitCode = bad === 0 ? 0 : 1;
     });
 
   try {

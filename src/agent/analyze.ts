@@ -1,5 +1,3 @@
-import { toFunctionSelector } from "viem";
-import { VALUE_PERMISSIONS } from "@qorechain/sdk";
 import type { AgentSnapshot, KeyView, RuleView } from "./model.js";
 
 export type Severity = "high" | "medium" | "low" | "info";
@@ -73,20 +71,28 @@ export interface AgentAnalysis {
   notes: string[];
 }
 
-/** Standard function signatures whose arguments name a recipient or a spender. Selectors are computed, not typed in. */
-const RECIPIENT_FUNCTIONS: Record<string, string> = Object.fromEntries(
-  [
-    "transfer(address,uint256)",
-    "transferFrom(address,address,uint256)",
-    "approve(address,uint256)",
-    "increaseAllowance(address,uint256)",
-    "safeTransferFrom(address,address,uint256)",
-    "safeTransferFrom(address,address,uint256,bytes)",
-    "safeTransferFrom(address,address,uint256,uint256,bytes)",
-    "safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)",
-    "setApprovalForAll(address,bool)",
-  ].map((sig) => [toFunctionSelector(sig), sig]),
-);
+/**
+ * The permissions that move value; the chain requires an enabled, bounding spending rule for a key holding one.
+ * Mirrors `VALUE_PERMISSIONS` in @qorechain/sdk 0.14.0 (a test pins it), so this file has no dependencies and also
+ * runs in the browser.
+ */
+export const VALUE_PERMISSIONS = ["send", "evm", "deploy", "svm", "all"] as const;
+
+/**
+ * Standard functions whose arguments name a recipient or a spender, by 4-byte selector.
+ * A test recomputes every selector from its signature with viem.
+ */
+export const RECIPIENT_FUNCTIONS: Readonly<Record<string, string>> = {
+  "0xa9059cbb": "transfer(address,uint256)",
+  "0x23b872dd": "transferFrom(address,address,uint256)",
+  "0x095ea7b3": "approve(address,uint256)",
+  "0x39509351": "increaseAllowance(address,uint256)",
+  "0x42842e0e": "safeTransferFrom(address,address,uint256)",
+  "0xb88d4fde": "safeTransferFrom(address,address,uint256,bytes)",
+  "0xf242432a": "safeTransferFrom(address,address,uint256,uint256,bytes)",
+  "0x2eb2c2d6": "safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)",
+  "0xa22cb465": "setApprovalForAll(address,bool)",
+};
 
 const VALUE_SET = new Set<string>(VALUE_PERMISSIONS);
 

@@ -1,0 +1,9 @@
+{
+  "command": "agent pay",
+  "findingRecords": [],
+  "findingsNotSealed": "run combines several commands; per-command sealing arrives with report v2",
+  "finishedAt": "2026-12-01T15:20:03.459Z",
+  "readiness": null,
+  "records": 2,
+  "runId": "20261201-151955-9a2528e2"
+}
