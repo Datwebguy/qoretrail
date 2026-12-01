@@ -11,6 +11,8 @@ import {
   readPayload,
   type Ctx,
 } from "../app/commands.js";
+import { renderDashboard } from "../app/dashboard.js";
+import { appendHistory, readHistory } from "../app/history.js";
 import { renderHtml, renderText, sanitizeText } from "../app/render.js";
 import { InputError, QoretrailError } from "../core/errors.js";
 import { DEFAULT_HTTP, type HttpOptions } from "../core/http.js";
@@ -36,6 +38,7 @@ interface GlobalOpts {
   evmRpc?: string;
   json?: boolean;
   verbose?: boolean;
+  history?: string;
   timeout: number;
   retries: number;
   strict?: boolean;
@@ -80,6 +83,7 @@ function makeCtx(g: GlobalOpts): Ctx {
 }
 
 function emit(report: Report, g: GlobalOpts): void {
+  if (g.history) appendHistory(g.history, report);
   if (g.verbose)
     for (const e of report.evidence)
       io.err(
@@ -115,6 +119,10 @@ async function main(argv: string[]): Promise<void> {
       "bounded retries for idempotent reads (0-5)",
       int("--retries", 0, 5),
       envInt("QORETRAIL_MAX_RETRIES", 2),
+    )
+    .option(
+      "--history <file.jsonl>",
+      "append a one-line run summary to a local history file (optional; no raw responses stored)",
     )
     .option("--strict", "treat warnings as failures (exit 1)")
     .option(
@@ -319,6 +327,31 @@ async function main(argv: string[]): Promise<void> {
       else io.out(body);
       io.err(`report: ${report.readiness ?? "n/a"} (exit ${report.summary.exitCode})\n`);
       exitCode = report.summary.exitCode;
+    });
+
+  program
+    .command("dashboard")
+    .description(
+      "write a read-only, script-free HTML dashboard (overview, targets, test runs, transaction, evidence)",
+    )
+    .requiredOption("--out <path>", "output .html file")
+    .option("--tx <hash>", "include a transaction view")
+    .option("--with-tests", "include the offline fixture Test Lab")
+    .option("--no-pins", "skip live pin verification")
+    .action(async (o: { out: string; tx?: string; withTests?: boolean; pins: boolean }) => {
+      const ctx = makeCtx(g());
+      if (!o.out.endsWith(".html")) throw new InputError("--out must be an .html file.");
+      const status = await cmdStatus(ctx);
+      const targets = await cmdTargets(ctx, { verifyPins: o.pins });
+      const tests = o.withTests ? await cmdTest(ctx, {}) : undefined;
+      const transaction = o.tx ? await cmdInspect(ctx, o.tx, { replay: false }) : undefined;
+      if (g().history)
+        for (const r of [status, ...(tests ? [tests] : []), ...(transaction ? [transaction] : [])])
+          appendHistory(g().history as string, r);
+      const history = g().history ? readHistory(g().history as string) : undefined;
+      writeFileSync(o.out, renderDashboard({ status, targets, tests, transaction, history }), "utf8");
+      io.err(`dashboard: ${status.readiness ?? "n/a"} -> ${o.out}\n`);
+      exitCode = status.summary.exitCode;
     });
 
   try {
