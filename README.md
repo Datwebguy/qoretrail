@@ -12,9 +12,9 @@ QoreTrail tells you whether an EVM → QoreChain Native (CosmWasm) integration c
 ## Features
 
 - **Network preflight** — verifies chain identity, then reads the live CrossVM state: precompile `0x…0901` activation, module flag, circuit breaker, target allowlist and governance pins, plus the caller's EVM authorisation window.
-- **Calldata and dry-run** — canonical `executeCrossVMCall(uint8,string,bytes)` encoding and an explicit `eth_call` simulation, with revert reasons decoded and classified.
+- **Calldata and dry-run** — canonical `executeCrossVMCall(uint8,string,bytes)` encoding and an explicit `eth_call` simulation, with revert reasons decoded and classified. A dry-run is a simulation: it never proves that state was changed or persisted.
 - **Transaction inspection** — EVM receipt and logs, the matching Cosmos transaction and its CrossVM events, message-record lookup, and correlations that rest on exact evidence only. Synchronous and queued execution are reported separately.
-- **Test Lab** — repeatable scenarios (offline fixtures, or opt-in read-only checks against the live testnet) with expected and observed results for each.
+- **Live diagnostics** — opt-in, read-only checks against the testnet: chain identity, readiness, governance-pin integrity, bridge refusal of a made-up target, trace availability and the message route. They are diagnostics, not CrossVM integration tests. An offline fixture suite is also included for development and CI; its results come from recorded or synthetic fixtures, not the network.
 - **CI-ready output** — versioned JSON report ([schema](docs/report.schema.v1.json)) and stable exit codes.
 - **Dashboard** — a single-file, script-free HTML view of readiness, targets, test runs, a transaction and the evidence behind every result.
 
@@ -47,7 +47,7 @@ The commands below use the built binary as `qoretrail` (`node dist/cli/main.js`,
 | `qoretrail encode --contract <qor1…> --payload '<json>'` | `executeCrossVMCall` calldata (nothing is sent) |
 | `qoretrail dry-run --from <0x…> --contract <qor1…> --payload '<json>'` | Read-only `eth_call` simulation |
 | `qoretrail inspect <hash> [--replay]` | EVM or Cosmos transaction view with CrossVM events |
-| `qoretrail test [--live-read-only]` | Test Lab (fixtures by default) |
+| `qoretrail test [--live-read-only]` | Live read-only diagnostics (`--live-read-only`), or the offline fixture suite |
 | `qoretrail report --format json\|html [--out file]` | Export a report |
 | `qoretrail dashboard --out dashboard.html [--tx <hash>] [--with-tests]` | Single-file HTML dashboard |
 
