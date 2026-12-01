@@ -16,12 +16,14 @@ import {
   EthNativeSigner,
   buildPhantomExecuteCosmos,
   buildRegisterPqcKeyMsg,
+  closeEvmWindowMsg,
   decodeAuthenticatorExecutions,
   deriveUnifiedAccount,
   fetchAuthNonce,
   fetchPqcStatus,
   linkAuthenticatorMsgs,
   msg,
+  openEvmWindowMsg,
   revokeAuthenticatorMsg,
   signAuthenticatorLinkEd25519,
   signProofOfPossession,
@@ -248,3 +250,29 @@ export async function agentPay(
 }
 
 export { QoretrailError };
+
+export interface WindowScope {
+  blocks: number;
+  maxTxs: number;
+  /** uqor: the value PLUS the maximum fee of every admitted transaction. */
+  maxValueUqor: bigint;
+  nativeOnly: boolean;
+  allowedTargets: string[];
+}
+
+/** Opens the owner's scoped EVM window: the chain bounds the account's EVM spending by blocks, transactions, value and targets. */
+export async function openWindow(c: TxContext, owner: UnifiedAccount, w: WindowScope): Promise<Broadcast> {
+  const m = openEvmWindowMsg({
+    sender: owner.cosmos,
+    blocks: w.blocks,
+    maxTxs: w.maxTxs,
+    maxValue: w.maxValueUqor.toString(),
+    nativeOnly: w.nativeOnly,
+    ...(w.allowedTargets.length ? { allowedTargets: w.allowedTargets } : {}),
+  });
+  return broadcast(c, owner, [m] as Msgs, "open scoped EVM window", "hybrid");
+}
+
+export async function closeWindow(c: TxContext, owner: UnifiedAccount): Promise<Broadcast> {
+  return broadcast(c, owner, [closeEvmWindowMsg(owner.cosmos)] as Msgs, "close EVM window", "hybrid");
+}

@@ -18,6 +18,8 @@ import { renderAnalysis } from "../agent/render.js";
 import {
   EXPLORER_TX,
   agentPay,
+  closeWindow,
+  openWindow,
   assertTestnet,
   deriveActors,
   linkAgent,
@@ -388,6 +390,65 @@ async function main(argv: string[]): Promise<void> {
       }
       finishSession("agent run");
       exitCode = failed === 0 ? 0 : 1;
+    });
+  const win = agent.command("window").description("the owner's scoped EVM window (testnet)");
+  win
+    .command("open")
+    .description(
+      "open a scoped window: blocks, transactions, value (fees included) and targets are all bounded by the chain",
+    )
+    .requiredOption("--blocks <n>", "how many blocks it stays open (1 to 17280)")
+    .requiredOption("--txs <n>", "how many EVM transactions it admits (1 to 1000)")
+    .requiredOption(
+      "--max-value <qor>",
+      "total it may spend, value plus the maximum fee of every transaction",
+    )
+    .option("--native-only", "plain native transfers only: no calldata, no contract creation")
+    .option(
+      "--target <0x...>",
+      "only these recipients (repeatable, at most 16)",
+      (v: string, prev: string[] = []) => [...prev, v],
+    )
+    .action(
+      async (o: {
+        blocks: string;
+        txs: string;
+        maxValue: string;
+        nativeOnly?: boolean;
+        target?: string[];
+      }) => {
+        const { tc } = signing();
+        const max = parseQor(o.maxValue);
+        if (max === null || max === 0n) throw new InputError("--max-value must be a QOR amount above zero");
+        const a = await deriveActors(loadKeys());
+        const r = await openWindow(tc, a.owner, {
+          blocks: Number(o.blocks),
+          maxTxs: Number(o.txs),
+          maxValueUqor: max,
+          nativeOnly: o.nativeOnly === true,
+          allowedTargets: o.target ?? [],
+        });
+        io.out(
+          r.code === 0
+            ? `window opened  ${EXPLORER_TX}${r.hash}\n`
+            : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
+        );
+        exitCode = r.code === 0 ? 0 : 1;
+      },
+    );
+  win
+    .command("close")
+    .description("close the owner's window; the revocation takes effect in the same block")
+    .action(async () => {
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      const r = await closeWindow(tc, a.owner);
+      io.out(
+        r.code === 0
+          ? `window closed  ${EXPLORER_TX}${r.hash}\n`
+          : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
+      );
+      exitCode = r.code === 0 ? 0 : 1;
     });
   agent
     .command("revoke")

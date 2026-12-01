@@ -105,6 +105,7 @@ The address above is a throwaway testnet account used by our own runs.
 | `agent intent sign <to> <qor>` | Sign a payment request with the agent key: chain, account, key, recipient, amount, nonce and expiry (testnet keys file) |
 | `agent intent verify <file> [--nonces <file>]` | Accept a request only if the signature, linked key, expiry and nonce all check out (read-only) |
 | `agent run <bills.json> [--policy <file>]` | A bill-paying agent: for each bill it signs an intent, verifies it against the chain and the recipient allowlist, and only then pays. The chain still decides (testnet) |
+| `agent window open --blocks --txs --max-value [--native-only] [--target 0x...]` / `agent window close` | Open or close the owner's scoped EVM window, bounded by the chain in blocks, transactions, value (fees included) and targets (testnet) |
 | `agent revoke` | Revoke the agent key (testnet) |
 | `evidence list <dir>` / `evidence verify <dir>` | List and verify sealed runs offline |
 
