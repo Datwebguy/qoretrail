@@ -222,7 +222,7 @@ export class TransportEvidence {
         network: { ...this.opts.network },
         source: {
           kind: fixture ? "fixture" : o.sourceKind,
-          endpoint: redactUrl(o.baseUrl) + o.route,
+          endpoint: redactUrl(o.baseUrl).replace(/\/+$/, "") + o.route,
           method: o.operation,
           ...(o.requestBody !== undefined ? { request: redactDeep(o.requestBody) } : {}),
           clientVersion: this.opts.clientVersion,

@@ -37,6 +37,7 @@ describe("transport evidence", () => {
     expect(rec.verification.status).toBe("verified");
     expect(Buffer.from(s.rawBytes(rec.raw!.sha256)!).toString()).toBe('{"a":1}');
     expect(rec.source.endpoint).not.toMatch(/pw|s3cret/);
+    expect(rec.source.endpoint).not.toMatch(/[^:]\/\/r$/);
     expect(verifyId(rec as never)).toBe(true);
   });
   it("malformed JSON → unavailable, failed check, status failed", async () => {
