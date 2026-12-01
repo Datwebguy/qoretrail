@@ -1,7 +1,7 @@
 {
   "network": "QoreChain Diana testnet",
   "evidenceDir": "evidence/diana-2026-12-01",
-  "runsVerified": 6,
+  "runsVerified": 12,
   "payments": [
     {
       "observedAt": "2026-12-01T15:19:26.258Z",
@@ -72,6 +72,90 @@
       "recordStatus": "verified",
       "readSha256": "d9d0c03d042dbe07ade93a6e140a55108b8b2391e4558dd5df4bbb1a4aecdc54",
       "run": "20261201-152007-65bc1d40"
+    },
+    {
+      "observedAt": "2026-12-01T15:56:15.819Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "500000",
+      "outcome": "refused_in_block",
+      "reason": "daily limit 3000000uqor exceeded: spent 3000000, remaining 0, attempted 500000: spending limit exceeded",
+      "txHash": "B8E677F2C308FA951EC76618F28934E5F3142EA49F463F7BC0D5E06DF5DC94A5",
+      "height": "11095854",
+      "recordId": "ev_21731765ca4804857d68190cbe5f4f21e658fb0cbbfac2b963b1de8b8537e5a4",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "036a3d725fc5f25c9762e1ede39e54fa3c7d11abd259c0f6f8e13a1c19922af2",
+      "run": "20261201-155608-0084d73e"
+    },
+    {
+      "observedAt": "2026-12-01T16:04:45.798Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "500000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "1BB25FE755C9AD614A16C9B3121CC00C1C45B97637D8B714DD7152482801F216",
+      "height": "11096201",
+      "recordId": "ev_01ee7ee81083b4f3f8e92c26fc3c485eb008269a34e3ad4354b22ac07320e65b",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "0252427afb946d5a1e958a5b3db0c002d4e5949c4dd16e60caf17a0442031baf",
+      "run": "20261201-160438-95140166"
+    },
+    {
+      "observedAt": "2026-12-01T16:05:05.845Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "500000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "36561B98EB072CFE1DB0368D2F3D17CF41E7455BD935305F942D01D2AFD85B65",
+      "height": "11096215",
+      "recordId": "ev_246705f525f4bb4af9a97bd0a62f1c02697b88561cbf218b7abc02433bfb355e",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "277b945d39be788fa076ac6cf919ebacb43cd08c98f0b35cf35916afba9fcac6",
+      "run": "20261201-160438-95140166"
+    },
+    {
+      "observedAt": "2026-12-01T16:05:26.466Z",
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "uqor": "500000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "5F919DEA36FBF9F112971635A10468C778CC4796D51142271E4DF31C44C5071B",
+      "height": "11096228",
+      "recordId": "ev_79785ce91c5a97f9757b53e658cc6d39ec130cfdd200e5ed06690ae5bc26256e",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "659b4a6fb1e64c92911ad55268850cf62f00d41f40f3d98cc186b29bb6dd9882",
+      "run": "20261201-160438-95140166"
+    },
+    {
+      "observedAt": "2026-12-01T16:09:21.339Z",
+      "to": "0xce87588304DB78FddA1DB5be4FAe3499Ed43ce0a",
+      "uqor": "500000",
+      "outcome": "paid",
+      "reason": "",
+      "txHash": "4CAEEBC5D7FCF46C2BD79A3DB9AACC3D2EEC3DC472EC7CB71900A2138135D8A5",
+      "height": "11096388",
+      "recordId": "ev_c32ef8610a49094f3632c232476e7255a90e1f604067757d54c9a1bf79231365",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "09fbf960b8ef38f30fb517702cc94960a2287fafa184463846b499eb504ffa07",
+      "run": "20261201-160913-72d6444e"
+    },
+    {
+      "observedAt": "2026-12-01T16:09:30.278Z",
+      "to": "0xce87588304DB78FddA1DB5be4FAe3499Ed43ce0a",
+      "uqor": "2000000",
+      "outcome": "refused_in_block",
+      "reason": "per-tx limit 1000000uqor exceeded (attempted 2000000): spending limit exceeded",
+      "txHash": "95B37B7BBCDD430857B14D7C3ACD5724BDE4791D4A6086460085499343A46B6A",
+      "height": "11096394",
+      "recordId": "ev_e5f18e327187f340f2d11fde23535fe8aa37ff6c04829dc749403d5668669949",
+      "recordClass": "historical_observation",
+      "recordStatus": "verified",
+      "readSha256": "411bae0f41e235b5f4477ae903ac1e683c4e439dfee06d9ddd3a641f39ce90c9",
+      "run": "20261201-160921-b3b188db"
     }
   ]
 }

@@ -12,7 +12,9 @@ import {
   type NonceStore,
   type SignedIntent,
 } from "../agent/intent.js";
-import { checkPolicy, parseQor, validatePolicy } from "../agent/policy.js";
+import { gatedPay, type Bill } from "../agent/gate.js";
+import { expandSchedule, parseSchedule } from "../agent/schedule.js";
+import { checkPolicy, parseQor, validatePolicy, type Policy } from "../agent/policy.js";
 import { readTxRecorded, sealPayment } from "../agent/payments.js";
 import { renderAnalysis } from "../agent/render.js";
 import {
@@ -29,6 +31,7 @@ import {
   sendQor,
   toUqor,
   uqorBalance,
+  type Actors,
   type TxContext,
 } from "../agent/tx.js";
 import { InputError, QoretrailError, exitCodeForError } from "../core/errors.js";
@@ -104,6 +107,44 @@ function makeCtx(g: GlobalOpts, persist = true): Ctx {
     ...(io.fetchImpl ? { fetchImpl: io.fetchImpl } : {}),
     ...(io.now ? { now: io.now } : {}),
   };
+}
+
+/** Runs one payment through the gates and prints the outcome. Returns true only when the chain accepted it. */
+async function attempt(
+  label: string,
+  bill: Bill,
+  actors: Actors,
+  tc: TxContext,
+  ctx: Ctx,
+  now: () => Date,
+  pol: { policy: Policy } | null,
+  nonces: NonceStore,
+): Promise<boolean> {
+  const r = await gatedPay({
+    tc,
+    actors,
+    sink: ctx.sink,
+    now,
+    ...(ctx.fetchImpl ? { fetchImpl: ctx.fetchImpl } : {}),
+    bill,
+    ...(pol?.policy.allowedRecipients ? { allowedRecipients: pol.policy.allowedRecipients } : {}),
+    nonces,
+  });
+  const head = `${label}: ${bill.qor} QOR -> ${bill.to}\n`;
+  if (!r.payment) {
+    const why = r.verdict.checks
+      .filter((c) => !c.passed)
+      .map((c) => sanitizeText(c.detail))
+      .join("; ");
+    io.out(`${head}  NOT SENT, the request failed verification: ${why}\n`);
+    return false;
+  }
+  const p = r.payment;
+  io.out(
+    `${head}  ${p.outcome === "paid" ? "PAID" : `REFUSED (${p.outcome}): ${sanitizeText(p.reason)}`}${p.txHash ? `  ${EXPLORER_TX}${p.txHash}` : ""}\n  evidence ${r.recordId} (${r.recordClass}, ${r.recordStatus})\n`,
+  );
+  for (const n of r.verdict.advisories) io.out(`  note: ${n}\n`);
+  return p.outcome === "paid";
 }
 
 /** Closes the run directory (if one was requested). A run that is never closed is flagged incomplete on verification. */
@@ -284,15 +325,22 @@ async function main(argv: string[]): Promise<void> {
     .argument("<to>", "recipient qor1… address")
     .argument("<qor>", "amount in QOR")
     .option("--memo <text>", "memo", "agent payment")
-    .action(async (to: string, qor: string, o: { memo: string }) => {
+    .option("--evm", "send through the agent's EVM lane; <to> is then a 0x address")
+    .action(async (to: string, qor: string, o: { memo: string; evm?: boolean }) => {
       const { ctx, tc } = signing(true);
       const sink = ctx.sink;
       if (!sink) throw new QoretrailError("INTERNAL", "evidence sink missing");
       const now = ctx.now ?? (() => new Date());
       const a = await deriveActors(loadKeys());
       const ids: string[] = [];
-      const p = await agentPay(tc, a, to, toUqor(qor), o.memo, (h) =>
-        readTxRecorded(sink, tc.rest, h, ids, now, ctx.fetchImpl),
+      const p = await agentPay(
+        tc,
+        a,
+        to,
+        toUqor(qor),
+        o.memo,
+        (h) => readTxRecorded(sink, tc.rest, h, ids, now, ctx.fetchImpl),
+        o.evm ? "evm" : "cosmos",
       );
       const rec = sealPayment(sink, p, ids, now());
       const line =
@@ -318,77 +366,54 @@ async function main(argv: string[]): Promise<void> {
     .option("--policy <file>", "policy file; allowedRecipients is enforced before anything is sent")
     .action(async (billsFile: string, o: { policy?: string }) => {
       const { ctx, tc } = signing(true);
-      const sink = ctx.sink;
       const now = ctx.now ?? (() => new Date());
-      const bills = JSON.parse(readFileSync(billsFile, "utf8")) as Array<{
-        to?: unknown;
-        qor?: unknown;
-        memo?: unknown;
-      }>;
+      const bills = JSON.parse(readFileSync(billsFile, "utf8")) as Bill[];
       if (!Array.isArray(bills) || bills.length === 0 || bills.length > 50)
         throw new InputError("the bills file must be a list of 1 to 50 payments");
       const pol = o.policy ? validatePolicy(JSON.parse(readFileSync(o.policy, "utf8"))) : null;
       if (pol?.errors.length) throw new InputError(`policy: ${pol.errors.join("; ")}`);
-      const a = await deriveActors(loadKeys());
+      const actors = await deriveActors(loadKeys());
       const nonces = new MemoryNonceStore();
       let failed = 0;
       for (const [i, b] of bills.entries()) {
         if (typeof b.to !== "string" || typeof b.qor !== "string")
           throw new InputError(`bill ${i + 1}: needs "to" and "qor" as strings`);
-        const t0 = now();
-        const signed = signIntent(a.agent.sk, {
-          chainId: tc.chainId,
-          account: a.owner.cosmos,
-          keyHex: a.agent.pkHex,
-          to: b.to,
-          uqor: toUqor(b.qor),
-          nonce: newNonce(),
-          issuedAt: t0.toISOString(),
-          expiresAt: new Date(t0.getTime() + 120_000).toISOString(),
-        });
-        // Re-read the chain for every bill: a key revoked or a rule changed mid-run must stop the next payment.
-        const read = await readAgentSnapshot({
-          rest: tc.rest,
-          address: a.owner.cosmos,
-          sink,
-          now,
-          ...(ctx.fetchImpl ? { fetchImpl: ctx.fetchImpl } : {}),
-        });
-        const v = verifyIntent(signed, {
-          ...(pol?.policy.allowedRecipients ? { allowedRecipients: pol.policy.allowedRecipients } : {}),
-          analysis: analyzeAgent(read.snapshot, now()),
-          chainId: tc.chainId,
-          now: now(),
-          nonces,
-        });
-        const label = `bill ${i + 1}: ${b.qor} QOR -> ${b.to}`;
-        if (!v.accepted) {
-          failed++;
-          io.out(
-            `${label}\n  NOT SENT, the request failed verification: ${v.checks
-              .filter((c) => !c.passed)
-              .map((c) => sanitizeText(c.detail))
-              .join("; ")}\n`,
-          );
-          continue;
-        }
-        const ids: string[] = [];
-        const p = await agentPay(
-          tc,
-          a,
-          b.to,
-          toUqor(b.qor),
-          typeof b.memo === "string" ? b.memo : "agent payment",
-          (h) => readTxRecorded(sink, tc.rest, h, ids, now, ctx.fetchImpl),
-        );
-        const rec = sealPayment(sink, p, ids, now());
-        if (p.outcome !== "paid") failed++;
-        io.out(
-          `${label}\n  ${p.outcome === "paid" ? "PAID" : `REFUSED (${p.outcome}): ${sanitizeText(p.reason)}`}${p.txHash ? `  ${EXPLORER_TX}${p.txHash}` : ""}\n  evidence ${rec.id} (${rec.class}, ${rec.verification.status})\n`,
-        );
-        for (const n of v.advisories) io.out(`  note: ${n}\n`);
+        if (!(await attempt(`bill ${i + 1}`, b, actors, tc, ctx, now, pol, nonces))) failed++;
       }
       finishSession("agent run");
+      exitCode = failed === 0 ? 0 : 1;
+    });
+  agent
+    .command("autopilot")
+    .description(
+      "an autonomous agent: pays on a schedule through every gate, re-reading the chain before each payment, until the schedule ends",
+    )
+    .argument(
+      "<schedule>",
+      'JSON file: { "payments": [{ "to": "qor1...", "qor": "0.5", "everySeconds": 60, "times": 5 }] }',
+    )
+    .option("--policy <file>", "policy file; allowedRecipients is enforced before anything is sent")
+    .action(async (file: string, o: { policy?: string }) => {
+      const { ctx, tc } = signing(true);
+      const now = ctx.now ?? (() => new Date());
+      const parsed = parseSchedule(JSON.parse(readFileSync(file, "utf8")));
+      if (parsed.errors.length) throw new InputError(`schedule: ${parsed.errors.join("; ")}`);
+      const pol = o.policy ? validatePolicy(JSON.parse(readFileSync(o.policy, "utf8"))) : null;
+      if (pol?.errors.length) throw new InputError(`policy: ${pol.errors.join("; ")}`);
+      const actors = await deriveActors(loadKeys());
+      const nonces = new MemoryNonceStore();
+      const due = expandSchedule(parsed.entries);
+      io.out(
+        `autopilot: ${due.length} payment(s) scheduled, the last in ${(due[due.length - 1]?.atMs ?? 0) / 1000}s\n`,
+      );
+      const start = now().getTime();
+      let failed = 0;
+      for (const d of due) {
+        const wait = start + d.atMs - now().getTime();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        if (!(await attempt(d.label, d.bill, actors, tc, ctx, now, pol, nonces))) failed++;
+      }
+      finishSession("agent autopilot");
       exitCode = failed === 0 ? 0 : 1;
     });
   const win = agent.command("window").description("the owner's scoped EVM window (testnet)");

@@ -1,6 +1,6 @@
 {
   "maxPerPaymentQor": "1",
-  "maxPerDayQor": "3",
+  "maxPerDayQor": "6",
   "maxExpiryDays": 31,
   "allowedPermissions": ["send"],
   "allowedRecipients": ["qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2"]

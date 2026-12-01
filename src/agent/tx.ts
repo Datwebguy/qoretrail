@@ -15,6 +15,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import {
   EthNativeSigner,
   buildPhantomExecuteCosmos,
+  buildPhantomExecuteEvm,
   buildRegisterPqcKeyMsg,
   closeEvmWindowMsg,
   decodeAuthenticatorExecutions,
@@ -22,6 +23,7 @@ import {
   fetchAuthNonce,
   fetchPqcStatus,
   linkAuthenticatorMsgs,
+  resolveEvmAuthDigestVersion,
   msg,
   openEvmWindowMsg,
   revokeAuthenticatorMsg,
@@ -219,18 +221,34 @@ export async function agentPay(
   uqor: bigint,
   memo: string,
   readTx: (hash: string) => Promise<{ code: number; events: unknown[]; msgResponses: unknown[] } | null>,
+  lane: "cosmos" | "evm" = "cosmos",
 ): Promise<PaymentResult> {
   const base = { to, uqor: uqor.toString() };
   const { nonce } = await fetchAuthNonce({ rest: c.rest, address: a.owner.cosmos, pubkey: a.agent.pk });
-  const m = await buildPhantomExecuteCosmos({
-    wallet: a.agent.wallet,
-    relayer: a.gas.cosmos,
-    chainId: c.chainId,
-    account: a.owner.cosmos,
-    to,
-    amount: `${uqor}uqor`,
-    nonce,
-  });
+  if (lane === "evm" && !/^0x[0-9a-fA-F]{40}$/.test(to)) throw new InputError("an EVM payment needs a 0x recipient address");
+  const m =
+    lane === "evm"
+      ? await buildPhantomExecuteEvm({
+          wallet: a.agent.wallet,
+          relayer: a.gas.cosmos,
+          chainId: c.chainId,
+          account: a.owner.cosmos,
+          to,
+          // EVM values have 18 decimals; native uqor has 6.
+          value: (uqor * 10n ** 12n).toString(),
+          gasLimit: 100_000,
+          nonce,
+          digestVersion: await resolveEvmAuthDigestVersion({ rest: c.rest }),
+        })
+      : await buildPhantomExecuteCosmos({
+          wallet: a.agent.wallet,
+          relayer: a.gas.cosmos,
+          chainId: c.chainId,
+          account: a.owner.cosmos,
+          to,
+          amount: `${uqor}uqor`,
+          nonce,
+        });
   let res: Broadcast;
   try {
     res = await broadcast(c, a.gas, [m] as Msgs, memo, "hybrid");

@@ -830,7 +830,7 @@ function Proof() {
       <SectionHead
         fig="Proof run"
         title="The chain enforced the limits. We only asked."
-        sub="The agent was linked with 1 QOR per payment and 3 QOR per UTC day. No limit is checked in our code: each decision below is the chain's, read back from the included transaction."
+        sub="The agent was linked with 1 QOR per payment and 3 QOR per UTC day, later 6. Payments went through the native lane and the EVM lane. No limit is checked in our code: each decision below is the chain's, read back from the included transaction."
       />
       <Reveal>
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -861,7 +861,12 @@ function Proof() {
                       <td className="px-5 py-3.5 font-mono text-[12.5px] text-dim">
                         {p.observedAt.slice(11, 19)}
                       </td>
-                      <td className="px-3 py-3.5 font-mono text-[13px]">{qor(BigInt(p.uqor))}</td>
+                      <td className="px-3 py-3.5 font-mono text-[13px]">
+                        {qor(BigInt(p.uqor))}
+                        <span className="ml-2 text-[11px] text-faint">
+                          {p.to.startsWith("0x") ? "EVM" : "native"}
+                        </span>
+                      </td>
                       <td className="px-3 py-3.5">
                         <Badge cls={cls}>{label}</Badge>
                       </td>

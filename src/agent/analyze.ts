@@ -366,7 +366,7 @@ export function analyzeAgent(snap: AgentSnapshot, now: Date): AgentAnalysis {
   const notes = [
     "Daily limits count per UTC calendar day. The rules query does not expose how much was already spent today (a refused payment reports it), so today's full cap is counted: the until-expiry figure is an upper bound.",
     "A limit of zero means no limit. Amounts are in each denom's base units (uqor has 6 decimals).",
-    "Whether the EVM window also bounds calls made by a linked key is not stated in the documentation read; the window is reported as a fact about the account, not as a cap on the agent.",
+    "The EVM window bounds the account's own EVM signing. A linked key's EVM calls are bounded by its spending rule instead: observed on the testnet, a key moved 0.5 QOR by EVM while a 0.05 QOR window stayed unused, and a 2 QOR EVM call was refused by the per-payment rule (evidence/diana-2026-12-01).",
   ];
   return { address: snap.address, observedAt: snap.observedAt, keys, window, findings, notes };
 }

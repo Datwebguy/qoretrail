@@ -27,10 +27,11 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Quick start](#quick-start)
 - [Proof run](#proof-run)
 - [Authenticated messaging](#authenticated-messaging)
+- [Autonomous agent](#autonomous-agent)
 - [Recipient allowlist](#recipient-allowlist)
 - [Testnet addresses](#testnet-addresses)
 - [Evidence classes](#evidence-classes)
-- [Limits of this tool](#limits-of-this-tool)
+- [What is enforced where](#what-is-enforced-where)
 - [Development](#development)
 - [AI usage](#ai-usage)
 - [Credits](#credits)
@@ -101,10 +102,11 @@ The address above is a throwaway testnet account used by our own runs.
 | `agent register <owner\|gas>` | Register a post-quantum key (testnet) |
 | `agent fund <qor>` | Fund the agent's account from the gas wallet (testnet) |
 | `agent link --per-tx --daily [--hours]` | Link an agent key with spending rules (testnet) |
-| `agent pay <to> <qor>` | Attempt a payment as the agent and seal the decision (testnet) |
+| `agent pay <to> <qor> [--evm]` | Attempt a payment as the agent, on the native lane or the EVM lane, and seal the decision (testnet) |
+| `agent autopilot <schedule.json> [--policy <file>]` | An autonomous agent: pays on a schedule through every gate, re-reading the chain before each payment (testnet) |
 | `agent intent sign <to> <qor>` | Sign a payment request with the agent key: chain, account, key, recipient, amount, nonce and expiry (testnet keys file) |
 | `agent intent verify <file> [--nonces <file>]` | Accept a request only if the signature, linked key, expiry and nonce all check out (read-only) |
-| `agent run <bills.json> [--policy <file>]` | A bill-paying agent: for each bill it signs an intent, verifies it against the chain and the recipient allowlist, and only then pays. The chain still decides (testnet) |
+| `agent run <bills.json> [--policy <file>]` | Pay a list of bills once, each through the same gates (testnet) |
 | `agent window open --blocks --txs --max-value [--native-only] [--target 0x...]` / `agent window close` | Open or close the owner's scoped EVM window, bounded by the chain in blocks, transactions, value (fees included) and targets (testnet) |
 | `agent revoke` | Revoke the agent key (testnet) |
 | `evidence list <dir>` / `evidence verify <dir>` | List and verify sealed runs offline |
@@ -123,21 +125,31 @@ On 2026-12-01 the demo agent was linked with 1 QOR per payment and 3 QOR per UTC
 | 1 QOR | Paid | |
 | 0.5 QOR | Refused | daily limit exceeded: spent 3000000, remaining 0 |
 
-All six runs in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) verify offline with `evidence verify`. The transaction hashes are in each record and open in the [explorer](https://explore.qore.network).
+All runs in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) verify offline with `evidence verify`. The transaction hashes are in each record and open in the [explorer](https://explore.qore.network).
 
 ## Authenticated messaging
 
 An agent's payment request is a signed text, not a trusted message. `agent intent sign` produces an ed25519-signed intent that names the chain, the owner account, the agent key, the recipient, the amount, a random 128-bit nonce and an expiry (at most 10 minutes). `agent intent verify` reads the account's keys from the chain and accepts the intent only if the signature matches, the key is an active linked key of that account, the intent has not expired and its nonce was never seen. A rejected check never consumes the nonce. This keeps forged, stale and replayed requests away from the chain; the spending rules still decide every payment.
 
+## Autonomous agent
+
+`agent autopilot` is an agent that runs on its own. Given a schedule ([`examples/schedule.json`](examples/schedule.json)), it pays on time without a human. Before every payment it signs an intent, re-reads the account from the chain (so a key revoked or a rule changed a minute ago stops the next payment), verifies the intent and the recipient allowlist, and only then sends. The chain's spending rules then decide, and the agent seals the chain's decision as evidence.
+
+```bash
+node dist/cli/main.js agent autopilot examples/schedule.json --policy examples/policy.json
+```
+
+The recorded autopilot run paid three scheduled 0.5 QOR payments 20 seconds apart and never sent a fourth to a payee not on the allowlist.
+
 ## Recipient allowlist
 
-The chain's spending rules limit amounts, not destinations: a native send can go to any address. QoreTrail closes that gap before signing. Put `allowedRecipients` in your policy file ([`examples/policy.json`](examples/policy.json)) and `agent intent verify` and `agent run` reject any request to another address, so it never reaches the chain. `agent check` cannot see recipients, so it does not claim to check them.
+The chain's spending rules limit amounts, not destinations: a native send can go to any address. QoreTrail closes that gap before signing. Put `allowedRecipients` in your policy file ([`examples/policy.json`](examples/policy.json)) and `agent intent verify` and `agent run` reject any request to another address, so it never reaches the chain. `agent check` reads the chain, which does not hold recipients, so recipients are enforced at the intent gate.
 
 ```bash
 node dist/cli/main.js agent run examples/bills.json --policy examples/policy.json
 ```
 
-In the recorded run of that command, the first bill (an allowed payee) reached the chain and was refused there because the key's daily limit was already spent, and the second bill (a payee not on the list) was never sent.
+In the recorded run of that command, the first bill (an allowed payee) reached the chain, which refused it because the key's daily limit was already spent, and the second bill (a payee not on the list) was never sent.
 
 ## Testnet addresses
 
@@ -166,13 +178,20 @@ Every record says what kind of evidence it is, and a result never claims more th
 
 Derived records (the analysis, the payment decision) list their premises and are only `verified` when every premise is.
 
-## Limits of this tool
+## What is enforced where
 
-- The rules query does not expose how much an agent has already spent today, so the until-expiry figure counts each remaining UTC day at its full cap and is an upper bound. A refused payment does report it.
-- Native sends have no recipient restriction in the spending rules. QoreTrail enforces a recipient allowlist before signing, but the chain itself does not, so a leaked agent key can still pay any address up to its limits.
-- Whether the scoped EVM window also bounds calls made by a linked key is not stated in the documentation read; the window is reported as a fact about the account only.
-- Refusals before inclusion (revoked or expired keys) leave no on-chain record and are sealed as unverified.
-- Analysis never signs. Signing commands run on the testnet only.
+Verified on the testnet; every row has sealed evidence in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01).
+
+| Control | Enforced by | How it was shown |
+| --- | --- | --- |
+| Amount per payment, amount per UTC day, expiry, allowed tokens | The chain, through the account's spending rules, on both the native and the EVM lane | Payments paid inside the limits and refused over them, with the chain's own reason |
+| EVM transactions signed by the owner: blocks, count, value including fees, targets | The chain, through the scoped EVM window (`agent window open`) | A window opened and read back |
+| EVM calls made by a linked agent key | The chain, through the key's spending rules (a linked key's EVM call is not counted by the window) | A 0.5 QOR EVM call by the agent went through with a 0.05 QOR window open and unused, and a 2 QOR EVM call was refused by the per-payment rule |
+| Who may receive a payment | QoreTrail, before signing (`allowedRecipients`) | A payment to an unlisted payee was never sent |
+| That a request is genuine, fresh and used once | QoreTrail, through signed intents | Forged, expired and replayed intents rejected |
+| That the live rules still match your intent | QoreTrail, through `agent check` | Exits 1 on any violation |
+
+The until-expiry figure in the analysis counts each remaining UTC day at its full daily cap. The rules query does not report today's spending, so the figure is the most the key could move; a refused payment reports what was spent.
 
 ## Development
 

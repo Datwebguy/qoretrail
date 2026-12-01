@@ -1,0 +1,1 @@
+{"rules":[{"id":"agent","daily_limit":"6000000","per_tx_limit":"1000000","allowed_denoms":["uqor"],"enabled":true,"allowed_evm_calls":["0xce87588304db78fdda1db5be4fae3499ed43ce0a"],"denom_limits":[]}],"authenticator_rules":[]}
