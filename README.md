@@ -23,6 +23,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Why](#why)
 - [What it does](#what-it-does)
 - [Built for the Post-Quantum AI Agents track](#built-for-the-post-quantum-ai-agents-track)
+- [Use it from your AI agent](#use-it-from-your-ai-agent)
 - [Who it is for](#who-it-is-for)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
@@ -63,6 +64,29 @@ QoreTrail is an autonomous agent with spending and access limits enforced on cha
 | Post-quantum signing | The owner signs with the hybrid secp256k1 and ML-DSA-87 scheme through the official QoreChain SDK | Every owner transaction in the recorded runs |
 
 All recorded runs are in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) and verify offline.
+
+## Use it from your AI agent
+
+QoreTrail ships a read-only tool server (Model Context Protocol) so Claude Code, Codex or any MCP client can ask the same questions. It holds no keys and never signs.
+
+```bash
+npm ci && npm run build
+
+# Claude Code
+claude mcp add qoretrail -- node "$(pwd)/dist/cli/main.js" mcp
+
+# Codex
+codex mcp add qoretrail -- node "$(pwd)/dist/cli/main.js" mcp
+```
+
+| Tool | Answers |
+| --- | --- |
+| `qoretrail_inspect` | The worst this account's agent keys can do, per key |
+| `qoretrail_plan` | The worst case of limits you are considering, before you link |
+| `qoretrail_check_policy` | Where the live account breaks your written policy |
+| `qoretrail_verify_request` | Whether a signed payment request passes every check |
+
+For Claude Code, [`skills/qoretrail/SKILL.md`](skills/qoretrail/SKILL.md) teaches the agent when to use these tools: copy the folder to `~/.claude/skills/`.
 
 ## Who it is for
 

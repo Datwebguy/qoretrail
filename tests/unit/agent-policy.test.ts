@@ -94,3 +94,15 @@ describe("allowedRecipients", () => {
     expect(validatePolicy({ allowedRecipients: ["0xabc"] }).errors.length).toBe(1);
   });
 });
+
+describe("planAgent", () => {
+  it("computes the worst case from limits and a lifetime", async () => {
+    const { planAgent } = await import("../../src/agent/plan.js");
+    const a = planAgent("1", "3", 24, new Date("2026-12-01T10:00:00Z"));
+    const d = a.keys[0]!.denoms[0]!;
+    expect(d.perTx).toEqual({ kind: "bounded", amount: 1_000_000n });
+    expect(d.untilExpiry).toEqual({ kind: "bounded", amount: 6_000_000n });
+    expect(() => planAgent("x", "3", 24, new Date())).toThrow();
+    expect(() => planAgent("1", "3", 0, new Date())).toThrow();
+  });
+});

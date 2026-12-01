@@ -13,6 +13,7 @@ import {
   type SignedIntent,
 } from "../agent/intent.js";
 import { gatedPay, type Bill } from "../agent/gate.js";
+import { planAgent } from "../agent/plan.js";
 import { expandSchedule, parseSchedule } from "../agent/schedule.js";
 import { checkPolicy, parseQor, validatePolicy, type Policy } from "../agent/policy.js";
 import { readTxRecorded, sealPayment } from "../agent/payments.js";
@@ -528,44 +529,15 @@ async function main(argv: string[]): Promise<void> {
     .requiredOption("--daily <qor>", "limit per UTC day")
     .option("--hours <n>", "key lifetime in hours", "24")
     .action((o: { perTx: string; daily: string; hours: string }) => {
-      const perTx = parseQor(o.perTx);
-      const daily = parseQor(o.daily);
-      const hours = Number(o.hours);
-      if (perTx === null || daily === null || !(hours > 0 && hours <= 720))
-        throw new InputError("--per-tx and --daily must be QOR amounts; --hours must be 1 to 720");
       const now = (io.now ?? (() => new Date()))();
-      const a = analyzeAgent(
-        {
-          address: "(proposed)",
-          observedAt: now.toISOString(),
-          accountRules: [
-            {
-              id: "proposed",
-              enabled: true,
-              perTxLimit: perTx,
-              dailyLimit: daily,
-              allowedDenoms: ["uqor"],
-              allowedEvmCalls: [],
-              denomLimits: [],
-            },
-          ],
-          keyRules: [],
-          keys: [
-            {
-              scheme: "ed25519",
-              pubkeyHex: "00".repeat(32),
-              permissions: ["send"],
-              expiryUnix: BigInt(Math.floor(now.getTime() / 1000 + hours * 3600)),
-              label: "proposed key",
-              revoked: false,
-              hasSpendRule: false,
-            },
-          ],
-          window: null,
-          permissionSchema: null,
-        },
-        now,
-      );
+      let a;
+      try {
+        a = planAgent(o.perTx, o.daily, Number(o.hours), now);
+      } catch (e) {
+        throw new InputError(
+          `--per-tx and --daily must be QOR amounts; --hours must be 1 to 720 (${(e as Error).message})`,
+        );
+      }
       io.out("Proposed rule (computed here from your numbers; nothing was read from or sent to the chain)\n");
       const text = renderAnalysis(a, {
         rest: "(none)",
@@ -667,6 +639,17 @@ async function main(argv: string[]): Promise<void> {
       exitCode = v.accepted ? 0 : 1;
     });
 
+  program
+    .command("mcp")
+    .description(
+      "run a read-only tool server (Model Context Protocol, stdio) so an AI agent or coding assistant can use QoreTrail",
+    )
+    .action(async () => {
+      const { runMcp } = await import("../mcp/server.js");
+      await runMcp();
+      // The server runs until its input closes.
+      exitCode = 0;
+    });
   const evidence = program
     .command("evidence")
     .description("list and verify saved evidence runs offline (no network access)");
