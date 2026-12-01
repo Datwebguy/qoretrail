@@ -41,6 +41,37 @@ describe("CLI end to end (offline, fixture network)", () => {
     expect(rep.evidence.every((e) => e.observedAt && e.endpoint)).toBe(true);
   });
 
+  it("A-006/A-007: queue parameters are shown from the live response, never hardcoded", async () => {
+    const cv = JSON.parse(JSON.stringify(fixture("testnet/crossvm-params.json"))) as Record<string, unknown>;
+    cv["queue_timeout_blocks"] = "250";
+    cv["record_retention_blocks"] = "777";
+    cv["max_message_size"] = "4242";
+    const r = await cli(
+      ["--json", "status"],
+      testnetRoutes({ "/qorechain/crossvm/v1/params": { body: cv } }),
+    );
+    const detail = json(r.out).findings.find((f) => f.code === "ALLOWLIST_COUNT")?.detail ?? "";
+    expect(detail).toMatch(/queue_timeout_blocks 250/);
+    expect(detail).toMatch(/record_retention_blocks 777/);
+    expect(detail).toMatch(/max_message_size 4242/);
+  });
+
+  it("S-006: report evidence excerpts and response sizes are bounded", async () => {
+    const big = { ...(fixture("testnet/crossvm-params.json") as object), padding: "x".repeat(50_000) };
+    const r = await cli(
+      ["--json", "status"],
+      testnetRoutes({ "/qorechain/crossvm/v1/params": { body: big } }),
+    );
+    const rep = json(r.out);
+    expect(rep.evidence.every((e) => (e.rawExcerpt?.length ?? 0) <= 2000)).toBe(true);
+    expect(r.out.length).toBeLessThan(200_000);
+  });
+
+  it("--verbose prints evidence records to stderr", async () => {
+    const r = await cli(["--verbose", "status"], testnetRoutes());
+    expect(r.err).toMatch(/evidence E\d+ rest https:\/\/api-testnet\.qore\.host/);
+  });
+
   it("regression: --contract is a single string (commander variadic bug)", async () => {
     const r = await cli(["--json", "check", "--contract", TARGET], testnetRoutes());
     expect(r.code).toBe(0);

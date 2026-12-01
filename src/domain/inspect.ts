@@ -480,7 +480,19 @@ export async function inspectTransaction(
         evidenceId: p.evidenceId,
       });
     }
-    if (out.traces.every((t) => !t.available))
+    const sub = await deps.evm.call("eth_subscribe", ["newHeads"]);
+    note(sub.evidenceId);
+    out.traces.push({
+      method: "eth_subscribe (HTTP)",
+      available: sub.status === "ok",
+      detail: `${sub.status === "ok" ? "answered" : sub.status === "rpc-error" ? sub.message : `endpoint unavailable: ${sub.reason}`}. Says nothing about the EVM WebSocket or consensus-RPC WebSocket endpoints.`,
+      evidenceId: sub.evidenceId,
+    });
+    if (
+      out.traces
+        .filter((t) => t.method.startsWith("debug_") || t.method.startsWith("trace_"))
+        .every((t) => !t.available)
+    )
       out.gaps.push(
         "TRACE_METHOD_UNAVAILABLE: no trace method is available on this endpoint; no internal call tree is shown.",
       );

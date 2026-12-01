@@ -80,6 +80,11 @@ function makeCtx(g: GlobalOpts): Ctx {
 }
 
 function emit(report: Report, g: GlobalOpts): void {
+  if (g.verbose)
+    for (const e of report.evidence)
+      io.err(
+        `evidence ${e.id} ${e.sourceType} ${e.endpoint}${e.methodOrRoute} ${e.outcome} ${e.observedAt}${e.rawExcerpt ? ` :: ${sanitizeText(redact(e.rawExcerpt.slice(0, 160)))}` : ""}\n`,
+      );
   io.out((g.json ? JSON.stringify(report, null, 2) : renderText(report)) + "\n");
   exitCode = report.summary.exitCode;
 }
@@ -98,7 +103,7 @@ async function main(argv: string[]): Promise<void> {
     .option("--evm-rpc <url>", "override EVM JSON-RPC URL")
     .option("--node <1|2>", "testnet node: 1 = main endpoints, 2 = second public node")
     .option("--json", "machine-readable JSON output (schema docs/report.schema.v1.json)")
-    .option("--verbose", "include evidence excerpts on stderr")
+    .option("--verbose", "print every evidence record (endpoint, outcome, excerpt) to stderr")
     .option(
       "--timeout <ms>",
       "per-request timeout in milliseconds",

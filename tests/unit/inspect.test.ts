@@ -86,7 +86,7 @@ describe("transaction inspection on the recorded real testnet transaction", () =
 
   it("R-001/R-002/R-004: trace probes recorded as unavailable; limitation text present", async () => {
     const r = await inspectTransaction(EVM_HASH, deps(routes()));
-    expect(r.traces.map((t) => [t.method, t.available])).toEqual([
+    expect(r.traces.filter((t) => !t.method.startsWith("eth_")).map((t) => [t.method, t.available])).toEqual([
       ["debug_traceTransaction", false],
       ["trace_transaction", false],
       ["debug_traceCall", false],
@@ -95,12 +95,32 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.limitations.join(" ")).toMatch(/not an instruction-by-instruction EVM trace/);
   });
 
+  it("R-003: HTTP eth_subscribe failure is reported without implying WebSocket endpoints are unavailable", async () => {
+    const r = await inspectTransaction(
+      EVM_HASH,
+      deps(routes({ "rpc:eth_subscribe": rpcErr(-32601, "notifications not supported") })),
+    );
+    const sub = r.traces.find((t) => t.method === "eth_subscribe (HTTP)");
+    expect(sub?.available).toBe(false);
+    expect(sub?.detail).toMatch(/Says nothing about the EVM WebSocket or consensus-RPC WebSocket/);
+    expect(r.gaps.join(" ")).toMatch(/TRACE_METHOD_UNAVAILABLE/); // trace gap does not hinge on eth_subscribe
+  });
+
   it("R-001: a supported trace method is detected as available", async () => {
     const r = await inspectTransaction(
       EVM_HASH,
       deps(routes({ "rpc:debug_traceTransaction": rpcOk({ structLogs: [] }) })),
     );
     expect(r.traces.find((t) => t.method === "debug_traceTransaction")?.available).toBe(true);
+  });
+
+  it("T-008: only exact-evidence correlations exist; nothing is inferred from time or sender proximity", async () => {
+    const r = await inspectTransaction(EVM_HASH, deps(routes()));
+    expect(r.correlations.length).toBeGreaterThan(0);
+    expect(r.correlations.every((c) => c.confidence === "exact")).toBe(true);
+    expect(r.correlations.every((c) => c.evidenceIds.length > 0 || c.relation === "message_result")).toBe(
+      true,
+    );
   });
 
   it("bad hash input is rejected as input error", () => {

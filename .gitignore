@@ -7,3 +7,4 @@ coverage/
 .qoretrail/
 *.sqlite
 *.log
+docs/assets/*.webm
