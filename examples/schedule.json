@@ -1,6 +1,18 @@
 {
   "payments": [
-    { "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2", "qor": "0.5", "memo": "autopilot: allowed payee", "everySeconds": 20, "times": 3 },
-    { "to": "qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea", "qor": "0.5", "memo": "autopilot: payee not on the allowlist", "everySeconds": 0, "times": 1 }
+    {
+      "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      "qor": "0.5",
+      "memo": "autopilot: allowed payee",
+      "everySeconds": 20,
+      "times": 3
+    },
+    {
+      "to": "qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea",
+      "qor": "0.5",
+      "memo": "autopilot: payee not on the allowlist",
+      "everySeconds": 0,
+      "times": 1
+    }
   ]
 }
