@@ -1,4 +1,4 @@
-/** Redaction for logs and reports (SECURITY.md). Chain data is untrusted; secrets must never be echoed. */
+/** Redaction for logs and reports. Chain data is untrusted; secrets must never be echoed. */
 const PATTERNS: Array<[RegExp, string]> = [
   // 32-byte hex that is NOT a tx hash context is indistinguishable; only redact when labelled as a key.
   // Authorization headers: redact the scheme and the token ("Bearer abc" -> all of it).

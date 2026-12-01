@@ -2,8 +2,8 @@
 
 Recorded from the **public, read-only** QoreChain REST endpoints (https://api-testnet.qore.host, https://api.qore.host)
 on 2026-12-01 (UTC). They contain public chain parameters only. Block fixtures were trimmed to `chain_id`, `height`, `time`.
-Fixtures labelled `synthetic-*` are hand-made to exercise failure paths and are **not** chain observations.
-Evidence label for the recorded files: VERIFIED at observation time; STALE as soon as governance changes parameters.
+Failure-case scenarios (inactive precompile, disabled module, pin mismatch, queue statuses, …) are built in code and are labelled SYNTHETIC in the Test Lab output; they are **not** chain observations.
+Recorded values describe network state at the time of observation; governance can change them at any time.
 
 `official/IQoreCrossVM.{json,sol}` are verbatim copies from github.com/qorechain/qorechain-core
 (commit dbd55d11c125de066cd6958bd57c76023bd5bd93, `contracts/abi/` and `contracts/interfaces/`, Apache-2.0).

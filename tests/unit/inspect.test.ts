@@ -43,7 +43,7 @@ function deps(r: Routes) {
 }
 
 describe("transaction inspection on the recorded real testnet transaction", () => {
-  it("T-001/T-003: success receipt parsed; logs preserved raw (no ABI known)", async () => {
+  it("success receipt parsed; logs preserved raw (no ABI known)", async () => {
     const d = deps(routes());
     const r = await inspectTransaction(EVM_HASH, d);
     expect(r.status).toBe("success");
@@ -74,7 +74,7 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.messages[0]?.state).toBe("not_found_or_pruned");
     expect(r.messages[0]?.explanation).toMatch(/NOT treated as failed/);
     expect(r.executionModel.value).toBe("in-transaction (sync)");
-    expect(r.correlations.some((c) => c.relation === "event_identifies_message")).toBe(false); // T-006
+    expect(r.correlations.some((c) => c.relation === "event_identifies_message")).toBe(false);
   });
 
   it("inspecting by Cosmos hash finds the EVM view through the ethereum_tx event", async () => {
@@ -84,7 +84,7 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.correlations.some((c) => c.relation === "evm_tx_is_cosmos_tx")).toBe(true);
   });
 
-  it("R-001/R-002/R-004: trace probes recorded as unavailable; limitation text present", async () => {
+  it("trace probes recorded as unavailable; limitation text present", async () => {
     const r = await inspectTransaction(EVM_HASH, deps(routes()));
     expect(r.traces.filter((t) => !t.method.startsWith("eth_")).map((t) => [t.method, t.available])).toEqual([
       ["debug_traceTransaction", false],
@@ -95,7 +95,7 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.limitations.join(" ")).toMatch(/not an instruction-by-instruction EVM trace/);
   });
 
-  it("R-003: HTTP eth_subscribe failure is reported without implying WebSocket endpoints are unavailable", async () => {
+  it("HTTP eth_subscribe failure is reported without implying WebSocket endpoints are unavailable", async () => {
     const r = await inspectTransaction(
       EVM_HASH,
       deps(routes({ "rpc:eth_subscribe": rpcErr(-32601, "notifications not supported") })),
@@ -106,7 +106,7 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.gaps.join(" ")).toMatch(/TRACE_METHOD_UNAVAILABLE/); // trace gap does not hinge on eth_subscribe
   });
 
-  it("R-001: a supported trace method is detected as available", async () => {
+  it("a supported trace method is detected as available", async () => {
     const r = await inspectTransaction(
       EVM_HASH,
       deps(routes({ "rpc:debug_traceTransaction": rpcOk({ structLogs: [] }) })),
@@ -114,7 +114,7 @@ describe("transaction inspection on the recorded real testnet transaction", () =
     expect(r.traces.find((t) => t.method === "debug_traceTransaction")?.available).toBe(true);
   });
 
-  it("T-008: only exact-evidence correlations exist; nothing is inferred from time or sender proximity", async () => {
+  it("only exact-evidence correlations exist; nothing is inferred from time or sender proximity", async () => {
     const r = await inspectTransaction(EVM_HASH, deps(routes()));
     expect(r.correlations.length).toBeGreaterThan(0);
     expect(r.correlations.every((c) => c.confidence === "exact")).toBe(true);
@@ -140,14 +140,14 @@ describe("failure states", () => {
         body: { code: 5, message: "tx not found" },
       },
     });
-  it("T-004: unknown transaction => not_found (TRANSACTION_NOT_FOUND state), no events invented", async () => {
+  it("unknown transaction => not_found (TRANSACTION_NOT_FOUND state), no events invented", async () => {
     const r = await inspectTransaction(EVM_HASH, deps(none()));
     expect(r.status).toBe("not_found");
     expect(r.crossvmEvents).toEqual([]);
     expect(r.messages).toEqual([]);
   });
 
-  it("T-002: reverted receipt parsed; opt-in replay at block-1 is labelled INFERRED", async () => {
+  it("reverted receipt parsed; opt-in replay at block-1 is labelled INFERRED", async () => {
     const rc = { ...(result("testnet/evm-receipt-crossvm.json") as object), status: "0x0" };
     const reason =
       "0x08c379a0" +
@@ -184,7 +184,7 @@ describe("failure states", () => {
   });
 });
 
-describe("async lifecycle with SYNTHETIC fixtures (A-001..A-007) — documented fields only, not chain observations", () => {
+describe("async lifecycle with SYNTHETIC fixtures — documented fields only, not chain observations", () => {
   const rec = (status: string, extra: Record<string, unknown> = {}) => ({
     body: {
       found: true,
@@ -239,13 +239,13 @@ describe("async lifecycle with SYNTHETIC fixtures (A-001..A-007) — documented 
     },
   );
 
-  it("A-005: response linked only by exact message id; request without response and without record stays unknown", async () => {
+  it("response linked only by exact message id; request without response and without record stays unknown", async () => {
     const r = await run({ body: { message: null, found: false } });
     expect(r.executionModel.value).toBe("unknown");
     expect(r.correlations.some((c) => c.relation === "message_result")).toBe(false);
   });
 
-  it("T-009: pruned/absent message is 'not_found_or_pruned', never 'failed'", async () => {
+  it("pruned/absent message is 'not_found_or_pruned', never 'failed'", async () => {
     const r = await run({ body: { message: null, found: false } });
     expect(r.messages[0]?.state).toBe("not_found_or_pruned");
     expect(r.messages[0]?.record).toBeUndefined();
@@ -256,7 +256,7 @@ describe("async lifecycle with SYNTHETIC fixtures (A-001..A-007) — documented 
     expect(r.messages[0]?.record?.status).toBe("unknown");
   });
 
-  it("T-005/T-008: events keep raw attributes; nothing is merged by time proximity", () => {
+  it("events keep raw attributes; nothing is merged by time proximity", () => {
     const ev = parseCrossVmEvents([
       {
         type: "crossvm_response",

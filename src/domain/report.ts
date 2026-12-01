@@ -88,7 +88,7 @@ export type ExitReason =
   | "internal-error";
 
 /**
- * Stable exit codes (docs/CLI_SPEC.md). Precedence when a report mixes statuses:
+ * Stable exit codes (docs/CLI.md). Precedence when a report mixes statuses:
  *   2 invalid input  >  4 internal error  >  1 definitive failure  >  3 indeterminate  >  0
  * A known failure outranks an unknown one because it is actionable; unknown never becomes pass.
  * Warnings exit 0 unless `strict` is set. Optional (non-required) unknowns never change the exit code.

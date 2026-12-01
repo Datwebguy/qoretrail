@@ -3,7 +3,7 @@ import type { ErrorCode } from "../core/errors.js";
 export type FindingStatus = "pass" | "fail" | "warning" | "unknown" | "unsupported";
 export type Severity = "info" | "low" | "medium" | "high";
 
-/** DATA_MODEL.md `Finding` plus a stable error code for failures. */
+/** A single check result, with a stable error code for failures and the evidence that supports it. */
 export interface Finding {
   code: string;
   status: FindingStatus;
@@ -20,7 +20,7 @@ export interface Finding {
 export type Readiness = "READY" | "BLOCKED" | "WARNING" | "UNKNOWN" | "NOT_SUPPORTED";
 
 /**
- * NETWORK_AND_API_REFERENCE.md §10. Precedence:
+ * Readiness precedence:
  *  1. identity mismatch or any definitive failure of a required check -> BLOCKED
  *     (but an inactive precompile / unsupported path -> NOT_SUPPORTED)
  *  2. any required check unknown -> UNKNOWN   (READY is never reported with an unknown prerequisite)

@@ -163,7 +163,7 @@ export function assertHttpUrl(url: string, label: string): string {
   return u.toString().replace(/\/+$/, "");
 }
 
-/** Hosted-mode SSRF guard (SECURITY.md S-005): refuse loopback, link-local, private, metadata and non-http(s) destinations. */
+/** Hosted-mode SSRF guard (see SECURITY.md): refuse loopback, link-local, private, metadata and non-http(s) destinations. */
 export function assertPublicHttpUrl(url: string, label: string): string {
   const clean = assertHttpUrl(url, label);
   const host = new URL(clean).hostname.toLowerCase().replace(/^\[|\]$/g, "");

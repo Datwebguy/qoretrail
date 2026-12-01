@@ -53,7 +53,7 @@ function decodeRevertReason(data: unknown): string | undefined {
 
 /**
  * Classify a revert. Substrings marked VERIFIED were observed from the live Diana testnet on 2026-12-01
- * (docs/engineering/RESEARCH_LOG.md R-14). Anything else is reported verbatim and never mapped to a made-up cause.
+ * (live probe of the Diana testnet, 2026-12-01). Anything else is reported verbatim and never mapped to a made-up cause.
  */
 export function classifyRevert(reason: string): {
   classification: ErrorCode;

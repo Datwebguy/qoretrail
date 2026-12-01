@@ -24,8 +24,8 @@ const client = (routes: Parameters<typeof fakeFetch>[0]) => {
 };
 const req = { from: FROM, contract: T, payload: '{"a":1}' };
 
-describe("dry-run (C-007..C-010)", () => {
-  it("C-007: only eth_call is ever sent; a write method is blocked structurally", async () => {
+describe("dry-run", () => {
+  it("only eth_call is ever sent; a write method is blocked structurally", async () => {
     const { f, evm } = client({ "rpc:eth_call": rpcOk("0x") });
     await runDryRun(req, evm);
     expect(f.calls.map((c) => (c.body as { method: string }).method)).toEqual(["eth_call"]);
@@ -36,14 +36,14 @@ describe("dry-run (C-007..C-010)", () => {
     expect(f.calls.length).toBe(1); // blocked methods never reached the network
   });
 
-  it("C-008: empty return is ambiguous, never success", async () => {
+  it("empty return is ambiguous, never success", async () => {
     const { evm } = client({ "rpc:eth_call": rpcOk("0x") });
     const r = await runDryRun(req, evm);
     expect(r.outcome.kind).toBe("empty-return-ambiguous");
     expect(r.notes.join(" ")).toMatch(/simulation/);
   });
 
-  it("C-009: allowlist refusal (string recorded from live testnet) is decoded and classified", async () => {
+  it("allowlist refusal (string recorded from live testnet) is decoded and classified", async () => {
     const reason = `cross-VM bridge call refused: target cosmwasm:${T} is not allowlisted`;
     const { evm } = client({ "rpc:eth_call": rpcErr(3, `execution reverted: ${reason}`, errString(reason)) });
     const r = await runDryRun(req, evm);
@@ -55,7 +55,7 @@ describe("dry-run (C-007..C-010)", () => {
     });
   });
 
-  it("C-010: a target parse error is distinguished from an inactive precompile (empty return)", async () => {
+  it("a target parse error is distinguished from an inactive precompile (empty return)", async () => {
     const reason =
       "Error parsing into type cw20_base::msg::ExecuteMsg: unknown variant `x`, expected one of `transfer`";
     const { evm } = client({ "rpc:eth_call": rpcErr(3, `execution reverted: ${reason}`, errString(reason)) });

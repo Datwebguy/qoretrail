@@ -27,15 +27,15 @@ function manualEncode(vm: number, target: string, payload: string): string {
   return "0x3c11078c" + word(vm) + word(headSize) + word(headSize + tTail.length / 2) + tTail + pTail;
 }
 
-describe("CrossVM calldata (C-001..C-006)", () => {
-  it("C-001: matches an independent hand-rolled encoding for the official test inputs", () => {
+describe("CrossVM calldata", () => {
+  it("matches an independent hand-rolled encoding for the official test inputs", () => {
     const e = encodeCrossVmCall({ targetVm: 1, contract: TARGET, payload: PAYLOAD });
     expect(e.data).toBe(manualEncode(1, TARGET, PAYLOAD));
     expect(e.to).toBe("0x0000000000000000000000000000000000000901");
     expect(e.kind).toBe("calldata-only");
   });
 
-  it("C-002: selector equals keccak(signature) and the official ABI JSON", () => {
+  it("selector equals keccak(signature) and the official ABI JSON", () => {
     expect(keccak256(toBytes("executeCrossVMCall(uint8,string,bytes)")).slice(0, 10)).toBe(CROSSVM_SELECTOR);
     const official = JSON.parse(readFileSync("fixtures/official/IQoreCrossVM.json", "utf8"));
     expect(CROSSVM_ABI).toEqual(official);
@@ -47,12 +47,12 @@ describe("CrossVM calldata (C-001..C-006)", () => {
     expect(CROSSVM_ADDRESS).toBe("0x0000000000000000000000000000000000000901");
   });
 
-  it("C-003: targetVM 1 encodes as first argument word", () => {
+  it("targetVM 1 encodes as first argument word", () => {
     const e = encodeCrossVmCall({ targetVm: 1, contract: TARGET, payload: PAYLOAD });
     expect(e.data.slice(10, 74)).toBe(word(1));
   });
 
-  it.each([0, 2, 3, 256, -1, 1.5])("C-004: invalid/unsupported targetVM %s rejected", (vm) => {
+  it.each([0, 2, 3, 256, -1, 1.5])("invalid/unsupported targetVM %s rejected", (vm) => {
     expect(() => encodeCrossVmCall({ targetVm: vm, contract: TARGET, payload: PAYLOAD })).toThrowError(
       QoretrailError,
     );
@@ -64,13 +64,13 @@ describe("CrossVM calldata (C-001..C-006)", () => {
   });
 
   it.each(["", "0x123", "qor1UPPERCASE", "cosmos1abc", "qor1bad!chars"])(
-    "C-005: malformed address %j rejected",
+    "malformed address %j rejected",
     (addr) => {
       expect(() => encodeCrossVmCall({ targetVm: 1, contract: addr, payload: PAYLOAD })).toThrow();
     },
   );
 
-  it("C-006: payload size is checked against the live maximum when known", () => {
+  it("payload size is checked against the live maximum when known", () => {
     expect(() =>
       encodeCrossVmCall({ targetVm: 1, contract: TARGET, payload: PAYLOAD, maxMessageSize: 10 }),
     ).toThrowError(/max_message_size/);

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 export type EvidenceSource = "rest" | "evm-rpc" | "consensus-rpc" | "sdk" | "fixture";
 
-/** DATA_MODEL.md `Evidence`. Never put credentials in requestSummary. */
+/** One observation of a remote fact. Never put credentials in requestSummary. */
 export interface Evidence {
   id: string;
   sourceType: EvidenceSource;

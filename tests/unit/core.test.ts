@@ -27,7 +27,7 @@ const f = (status: "pass" | "fail" | "warning" | "unknown" | "unsupported", requ
   evidenceIds: [],
 });
 
-describe("HTTP layer bounds (S-006/S-007)", () => {
+describe("HTTP layer bounds", () => {
   it("retries 429/503 a bounded number of times, then returns the http error", async () => {
     let n = 0;
     const impl = (async () => {
@@ -99,7 +99,7 @@ describe("HTTP layer bounds (S-006/S-007)", () => {
   });
 });
 
-describe("redaction (S-001..S-003)", () => {
+describe("redaction", () => {
   it("redacts labelled secrets, key=value pairs and URL credentials", () => {
     expect(redact('private_key: "0xabc123"')).toContain("[REDACTED]");
     expect(redact("MNEMONIC=word word")).toContain("[REDACTED]");
@@ -129,7 +129,7 @@ describe("redaction (S-001..S-003)", () => {
   });
 });
 
-describe("endpoint validation (S-005)", () => {
+describe("endpoint validation", () => {
   it("rejects non-http(s) schemes", () => {
     expect(() => assertHttpUrl("file:///etc/passwd", "u")).toThrow();
     expect(() => assertHttpUrl("javascript:alert(1)", "u")).toThrow();
@@ -164,7 +164,7 @@ describe("endpoint validation (S-005)", () => {
   });
 });
 
-describe("exit codes and precedence (docs/CLI_SPEC.md)", () => {
+describe("exit codes and precedence (docs/CLI.md)", () => {
   it("0 pass, 0 warnings (non-strict), 1 strict warnings, 1 failure, 3 unknown", () => {
     expect(exitCodeFor("READY", [f("pass")]).code).toBe(0);
     expect(exitCodeFor("WARNING", [f("pass"), f("warning", false)]).code).toBe(0);

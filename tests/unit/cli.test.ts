@@ -41,7 +41,7 @@ describe("CLI end to end (offline, fixture network)", () => {
     expect(rep.evidence.every((e) => e.observedAt && e.endpoint)).toBe(true);
   });
 
-  it("A-006/A-007: queue parameters are shown from the live response, never hardcoded", async () => {
+  it("queue parameters are shown from the live response, never hardcoded", async () => {
     const cv = JSON.parse(JSON.stringify(fixture("testnet/crossvm-params.json"))) as Record<string, unknown>;
     cv["queue_timeout_blocks"] = "250";
     cv["record_retention_blocks"] = "777";
@@ -56,7 +56,7 @@ describe("CLI end to end (offline, fixture network)", () => {
     expect(detail).toMatch(/max_message_size 4242/);
   });
 
-  it("S-006: report evidence excerpts and response sizes are bounded", async () => {
+  it("report evidence excerpts and response sizes are bounded", async () => {
     const big = { ...(fixture("testnet/crossvm-params.json") as object), padding: "x".repeat(50_000) };
     const r = await cli(
       ["--json", "status"],
@@ -144,7 +144,7 @@ describe("CLI end to end (offline, fixture network)", () => {
       .map((c) => (c.body as { method?: string } | undefined)?.method)
       .filter(Boolean);
     expect(methods).toContain("eth_call");
-    expect(methods.some((m) => /send|sign/i.test(String(m)))).toBe(false); // C-007
+    expect(methods.some((m) => /send|sign/i.test(String(m)))).toBe(false);
   });
 
   it("dry-run succeeds only as a labelled simulation", async () => {
@@ -230,7 +230,7 @@ describe("CLI end to end (offline, fixture network)", () => {
     expect(r.out).toMatch(/REAL testnet tx 0xabdf/);
   });
 
-  it("S-004: hostile chain-supplied text is escaped in HTML and control chars stripped in text output", () => {
+  it("hostile chain-supplied text is escaped in HTML and control chars stripped in text output", () => {
     const hostile = `<script>alert(1)</script><img src=x onerror=alert(2)>\u001b[31m`;
     const rep = reportSchema.parse({
       schemaVersion: "1.0.0",

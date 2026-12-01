@@ -9,7 +9,7 @@ export interface NetworkConfig {
   rest: string;
   consensusRpc: string;
   evmRpc: string;
-  /** Sourced from build.qorechain.io FAQ and docs; see docs/engineering/RESEARCH_LOG.md. */
+  /** Whether current QoreChain documentation describes CrossVM as available on this network. Live state always takes precedence. */
   crossVmDocumentedAvailable: boolean;
 }
 
@@ -36,7 +36,7 @@ export const NETWORKS: Record<"testnet" | "mainnet", NetworkConfig> = {
   },
 };
 
-/** Second, independently hosted testnet node (documented in the fest FAQ, 2026-11-28). Opt-in via --node 2. */
+/** Second public testnet node (separate machine and network path). Opt-in via --node 2. */
 export const TESTNET_SECOND_NODE = {
   rest: "https://api-testnet-2.qore.host",
   consensusRpc: "https://rpc-testnet-2.qore.host",

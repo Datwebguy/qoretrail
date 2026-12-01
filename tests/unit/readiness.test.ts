@@ -35,8 +35,8 @@ async function run(net: "testnet" | "mainnet", routes: Routes, input: Partial<Re
 const get = (r: Awaited<ReturnType<typeof run>>, code: string) => r.findings.find((f) => f.code === code);
 const clone = <T>(x: unknown) => JSON.parse(JSON.stringify(x)) as T;
 
-describe("network readiness (N-001..N-012)", () => {
-  it("N-001/N-004/N-008: recorded live testnet with allowlisted target is not blocked, and nothing is invented", async () => {
+describe("network readiness", () => {
+  it("recorded live testnet with allowlisted target is not blocked, and nothing is invented", async () => {
     const r = await run("testnet", testnetRoutes(), { target: TARGET });
     expect(get(r, "NETWORK_IDENTITY")?.status).toBe("pass");
     expect(get(r, "PRECOMPILE_ACTIVE")?.status).toBe("pass");
@@ -49,7 +49,7 @@ describe("network readiness (N-001..N-012)", () => {
     expect(get(r, "CALLER_WINDOW")?.title).toBe("WINDOW_STATUS_NOT_CHECKED");
   });
 
-  it("N-002: mainnet is NOT_SUPPORTED (inactive precompile), module flag alone is not enough", async () => {
+  it("mainnet is NOT_SUPPORTED (inactive precompile), module flag alone is not enough", async () => {
     const r = await run("mainnet", mainnetRoutes(), { target: TARGET });
     expect(get(r, "PRECOMPILE_ACTIVE")?.errorCode).toBe("PRECOMPILE_INACTIVE");
     expect(get(r, "CROSSVM_MESSAGE_ENABLED")?.errorCode).toBe("CROSSVM_MESSAGE_DISABLED");
@@ -57,13 +57,13 @@ describe("network readiness (N-001..N-012)", () => {
     expect(r.readiness).toBe("NOT_SUPPORTED");
   });
 
-  it("N-003: REST/EVM chain mismatch fails closed", async () => {
+  it("REST/EVM chain mismatch fails closed", async () => {
     const r = await run("testnet", testnetRoutes({ "rpc:eth_chainId": rpcOk("0x2649") }));
     expect(get(r, "NETWORK_IDENTITY")?.errorCode).toBe("NETWORK_IDENTITY_MISMATCH");
     expect(r.readiness).toBe("BLOCKED");
   });
 
-  it("N-005: precompile absent from list", async () => {
+  it("precompile absent from list", async () => {
     const evm = clone<{ params: { active_static_precompiles: string[] } }>(
       fixture("testnet/evm-params.json"),
     );
@@ -84,7 +84,7 @@ describe("network readiness (N-001..N-012)", () => {
     expect(get(r, "PRECOMPILE_ACTIVE")?.status).toBe("pass");
   });
 
-  it("N-006: module enabled=false", async () => {
+  it("module enabled=false", async () => {
     const cv = clone<{ enabled: boolean }>(fixture("testnet/crossvm-params.json"));
     cv.enabled = false;
     const r = await run("testnet", testnetRoutes({ "/qorechain/crossvm/v1/params": { body: cv } }));
@@ -92,7 +92,7 @@ describe("network readiness (N-001..N-012)", () => {
     expect(r.readiness).toBe("BLOCKED");
   });
 
-  it("N-007: breaker lists MsgCrossVMCall on testnet", async () => {
+  it("breaker lists MsgCrossVMCall on testnet", async () => {
     const r = await run(
       "testnet",
       testnetRoutes({
@@ -105,13 +105,13 @@ describe("network readiness (N-001..N-012)", () => {
     expect(r.readiness).toBe("BLOCKED");
   });
 
-  it("N-009: target not allowlisted", async () => {
+  it("target not allowlisted", async () => {
     const r = await run("testnet", testnetRoutes(), { target: "qor1" + "q".repeat(58) });
     expect(get(r, "TARGET_ALLOWLISTED")?.errorCode).toBe("TARGET_NOT_ALLOWLISTED");
     expect(r.readiness).toBe("BLOCKED");
   });
 
-  it("N-010: target pin mismatch (live code_id differs from pin)", async () => {
+  it("target pin mismatch (live code_id differs from pin)", async () => {
     const info = clone<{ contract_info: { code_id: string } }>(fixture("testnet/wasm-contract-info.json"));
     info.contract_info.code_id = "999";
     const route = `/cosmwasm/wasm/v1/contract/${TARGET}`;
@@ -120,7 +120,7 @@ describe("network readiness (N-001..N-012)", () => {
     expect(r.readiness).toBe("BLOCKED");
   });
 
-  it("N-011: unavailable endpoint yields UNKNOWN, never BLOCKED", async () => {
+  it("unavailable endpoint yields UNKNOWN, never BLOCKED", async () => {
     const r = await run(
       "testnet",
       testnetRoutes({
@@ -133,7 +133,7 @@ describe("network readiness (N-001..N-012)", () => {
     expect(r.readiness).toBe("UNKNOWN");
   });
 
-  it("N-012: missing field yields UNKNOWN, not a defaulted empty array", async () => {
+  it("missing field yields UNKNOWN, not a defaulted empty array", async () => {
     const r = await run("testnet", testnetRoutes({ "/cosmos/circuit/v1/disable_list": { body: {} } }));
     const f = get(r, "CROSSVM_MESSAGE_ENABLED");
     expect(f?.status).toBe("unknown");

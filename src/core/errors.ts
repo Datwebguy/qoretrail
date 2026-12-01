@@ -1,4 +1,4 @@
-/** Stable error codes (ARCHITECTURE.md §8). Never collapse into a generic failure. */
+/** Stable error codes. Never collapse distinct failures into a generic one. */
 export type ErrorCode =
   | "NETWORK_IDENTITY_MISMATCH"
   | "NETWORK_UNAVAILABLE"
