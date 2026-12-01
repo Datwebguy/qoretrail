@@ -3,7 +3,10 @@ import { AnimatePresence, motion } from "motion/react";
 import type { AgentAnalysis, AnalysisFinding, KeyAnalysis } from "../../src/agent/analyze.ts";
 import { denomName, fmtCap, qor, shortHex, utc } from "./lib/format.ts";
 import { ADDRESS, REST, analyzeLive, latestHeight, type LiveResult } from "./lib/live.ts";
+import { MemoryNonceStore, verifyIntent, type IntentVerdict } from "../../src/agent/intent.ts";
 import proof from "./proof.json";
+
+const nonces = new MemoryNonceStore();
 
 /** The account that holds the QoreTrail demo agent on the Diana testnet (throwaway, no value). */
 const DEMO_ACCOUNT = "qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea";
@@ -110,6 +113,7 @@ function Nav({ height }: { height: string | null }) {
             [
               ["analyze", "Analyze"],
               ["proof", "Proof run"],
+              ["verify", "Verify a request"],
               ["how", "How it works"],
             ] as const
           ).map(([id, l]) => (
@@ -681,6 +685,99 @@ function Proof() {
   );
 }
 
+/* ---------- verify a signed request ---------- */
+function VerifyRequest() {
+  const [text, setText] = useState("");
+  const [verdict, setVerdict] = useState<IntentVerdict | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setErr(null);
+    setVerdict(null);
+    setBusy(true);
+    try {
+      const signed = JSON.parse(text) as { text?: unknown; signatureHex?: unknown };
+      if (typeof signed.text !== "string" || typeof signed.signatureHex !== "string")
+        throw new Error("Paste the JSON written by `agent intent sign`.");
+      const account = /^account: (\S+)$/m.exec(signed.text)?.[1];
+      if (!account || !ADDRESS.test(account)) throw new Error("The request does not name a valid account.");
+      const live = await analyzeLive(account);
+      setVerdict(
+        verifyIntent(
+          { text: signed.text, signatureHex: signed.signatureHex },
+          { analysis: live.analysis, chainId: "qorechain-diana", now: new Date(), nonces },
+        ),
+      );
+    } catch (e) {
+      setErr(
+        e instanceof SyntaxError ? "That is not valid JSON." : e instanceof Error ? e.message : String(e),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section id="verify" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
+      <SectionHead
+        fig="Authenticated requests"
+        title="Trust the signature, not the message."
+        sub="An agent's payment request is signed text with an expiry and a one-time nonce. Paste one to check it against the account's keys on the chain. Replay protection here lasts for this page visit; the CLI can keep a nonce file."
+      />
+      <Reveal>
+        <div className="edge glass rounded-2xl p-5 sm:p-6">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder='{"text": "qoretrail.intent.v1\n…", "signatureHex": "…"}'
+            rows={6}
+            spellCheck={false}
+            aria-label="Signed request JSON"
+            className="w-full resize-y rounded-lg border border-line-2 bg-black/20 p-3 font-mono text-[12.5px] outline-none placeholder:text-faint focus:border-violet/50"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => void run()}
+              disabled={busy || !text.trim()}
+              className="rounded-lg bg-violet px-4 py-1.5 text-[13px] font-medium text-[#120f2a] transition hover:brightness-110 disabled:opacity-50"
+            >
+              {busy ? "Checking…" : "Verify"}
+            </button>
+            <span className="text-[12.5px] text-faint">
+              Create one with:{" "}
+              <span className="font-mono">qoretrail agent intent sign &lt;to&gt; &lt;qor&gt;</span>
+            </span>
+          </div>
+          {err && <p className="mt-4 text-[13.5px] text-bad">{err}</p>}
+          {verdict && (
+            <div className="mt-5">
+              <div className="mb-3 flex items-center gap-3">
+                <Badge cls={verdict.accepted ? "text-ok bg-ok/10" : "text-bad bg-bad/10"}>
+                  {verdict.accepted ? "Accepted" : "Rejected"}
+                </Badge>
+                <Provenance kind="live" />
+              </div>
+              <ul className="divide-y divide-line text-[13px]">
+                {verdict.checks.map((c) => (
+                  <li key={c.name} className="grid grid-cols-[56px_150px_1fr] gap-3 py-2">
+                    <span className={c.passed ? "text-ok" : "text-bad"}>{c.passed ? "pass" : "fail"}</span>
+                    <span className="font-mono text-[12px] text-dim">{c.name}</span>
+                    <span className="text-dim">{c.detail}</span>
+                  </li>
+                ))}
+              </ul>
+              {verdict.advisories.map((a, i) => (
+                <p key={i} className="mt-3 text-[12.5px] text-warn">
+                  {a}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 /* ---------- how it works ---------- */
 function How() {
   const steps = [
@@ -745,6 +842,7 @@ export default function App() {
       <main className="overflow-x-clip">
         <Analyzer />
         <Proof />
+        <VerifyRequest />
         <How />
       </main>
       <footer className="mx-auto mt-6 max-w-6xl border-t border-line px-4 py-10 sm:px-6">
