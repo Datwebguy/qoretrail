@@ -11,6 +11,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 [![CI](https://github.com/Datwebguy/qoretrail/actions/workflows/ci.yml/badge.svg)](https://github.com/Datwebguy/qoretrail/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Node 22](https://img.shields.io/badge/node-22-339933.svg)
+[![Built on QoreChain](https://build.qorechain.io/badge/qoretrail.svg)](https://build.qorechain.io/p/qoretrail)
 
 [Live analyzer](https://qoretrail.vercel.app) · [Demo video](https://youtu.be/HoGFXvT-m74) · [Proof run](#proof-run) · [Quick start](#quick-start)
 
