@@ -31,7 +31,7 @@ export interface SignedIntent {
   signatureHex: string;
 }
 
-const hex = (b: Uint8Array): string => Buffer.from(b).toString("hex");
+const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const NONCE = /^[0-9a-f]{32}$/;
 const ADDR = /^qor1[02-9ac-hj-np-z]{38,58}$/;
 

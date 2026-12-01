@@ -7,7 +7,14 @@ import type { LiveResult } from "./lib/live.ts";
 
 // The chain SDK is large, so it loads only when someone runs an analysis.
 const analyzeLive = (address: string) => import("./lib/live.ts").then((m) => m.analyzeLive(address));
-import { MemoryNonceStore, verifyIntent, type IntentVerdict } from "../../src/agent/intent.ts";
+import { ed25519 } from "@noble/curves/ed25519";
+import {
+  MemoryNonceStore,
+  newNonce,
+  signIntent,
+  verifyIntent,
+  type IntentVerdict,
+} from "../../src/agent/intent.ts";
 import { checkPolicy, parseQor, type Policy } from "../../src/agent/policy.ts";
 import { analyzeAgent } from "../../src/agent/analyze.ts";
 import proof from "./proof.json";
@@ -89,12 +96,84 @@ function Provenance({ kind }: { kind: "live" | "recorded" }) {
   );
 }
 
-function SectionHead({ fig, title, sub }: { fig: string; title: string; sub: string }) {
+function DemoClip({ name, label }: { name: string; label: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Reveal className="mb-8 max-w-2xl">
+    <div className="mt-4">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-white px-3.5 py-1.5 text-[13px] font-medium text-violet transition hover:bg-violet/10"
+      >
+        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
+          <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
+        </svg>
+        {open ? "Hide demo" : label}
+      </button>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease }}
+          className="edge glass mt-3 max-w-3xl overflow-hidden rounded-2xl p-2"
+        >
+          <video
+            className="w-full rounded-xl bg-ink-2"
+            src={`${import.meta.env.BASE_URL}demos/${name}.mp4`}
+            poster={`${import.meta.env.BASE_URL}demos/${name}.jpg`}
+            controls
+            autoPlay
+            muted
+            playsInline
+            preload="metadata"
+          />
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+function HowTo({ steps }: { steps: string[] }) {
+  return (
+    <div className="mt-5 max-w-2xl">
+      <div className="fig mb-2">How to use</div>
+      <ol className="grid gap-2">
+        {steps.map((t, i) => (
+          <li
+            key={i}
+            className="grid grid-cols-[24px_1fr] items-start gap-3 text-[14px] leading-relaxed text-dim"
+          >
+            <span className="mt-0.5 grid size-6 place-items-center rounded-full bg-violet/10 font-mono text-[12px] text-violet">
+              {i + 1}
+            </span>
+            <span>{t}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function SectionHead({
+  fig,
+  title,
+  sub,
+  steps,
+  demo,
+}: {
+  fig: string;
+  title: string;
+  sub: string;
+  steps?: string[];
+  demo?: { name: string; label: string };
+}) {
+  return (
+    <Reveal className="mb-8 max-w-3xl">
       <div className="fig mb-4">{fig}</div>
       <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[34px]">{title}</h2>
-      <p className="mt-3 text-[15px] leading-relaxed text-dim">{sub}</p>
+      <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-dim">{sub}</p>
+      {steps && <HowTo steps={steps} />}
+      {demo && <DemoClip name={demo.name} label={demo.label} />}
     </Reveal>
   );
 }
@@ -302,6 +381,14 @@ function Hero({
               </button>
               <span>It is a throwaway testnet account that our own runs use.</span>
             </div>
+            <HowTo
+              steps={[
+                "Paste a QoreChain account (it starts with qor1), or tap the demo agent.",
+                "Read the most each agent key could ever move, and what it can reach.",
+                "Check it against your own limits below.",
+              ]}
+            />
+            <DemoClip name="analyze" label="Watch a short demo" />
           </Reveal>
         </div>
         <div className="relative flex justify-center lg:justify-end">
@@ -742,7 +829,13 @@ function Planner() {
       <SectionHead
         fig="Plan before you link"
         title="Know the worst case before you sign anything."
-        sub="Try limits and a lifetime. This is computed in your browser from the rules' semantics; nothing is sent. The CLI does the same with agent plan, then agent link applies them."
+        sub="Try limits and a lifetime to see the most an agent could ever move. Nothing is sent: it is computed in your browser."
+        steps={[
+          "Enter the most the agent may pay at once, and the most per day.",
+          "Set how long its key should last.",
+          "Read the worst case. Happy with it? Copy the command at the bottom to apply it.",
+        ]}
+        demo={{ name: "plan", label: "Watch a short demo" }}
       />
       <Reveal>
         <div className="edge glass grid gap-6 rounded-2xl p-5 sm:p-6 lg:grid-cols-[1fr_1.2fr]">
@@ -800,7 +893,7 @@ function Why() {
       <SectionHead
         fig="Why use it"
         title="Agent permissions are easy to get wrong."
-        sub="A zero means no limit, a per-token entry replaces the rule-level limits, and rules are replaced as a whole. QoreTrail turns that into one answer you can act on."
+        sub="A zero means no limit. A per-token entry replaces the rule's own limits. Rules are replaced as a whole. QoreTrail turns that into one answer you can act on."
       />
       <div className="grid gap-4 md:grid-cols-3">
         {items.map(([t, d], i) => (
@@ -830,7 +923,13 @@ function Proof() {
       <SectionHead
         fig="Proof run"
         title="The chain enforced the limits. We only asked."
-        sub="The agent was linked with 1 QOR per payment and 3 QOR per UTC day, later 6. Payments went through the native lane and the EVM lane. No limit is checked in our code: each decision below is the chain's, read back from the included transaction."
+        sub="We linked a demo agent with spending limits and asked it to pay. The chain, not our code, accepted or refused every payment. Each row below is one attempt."
+        steps={[
+          "Read the outcome and the reason the chain gave.",
+          "Open a transaction link to see it in the explorer.",
+          "Run the command under the table to verify all the evidence offline.",
+        ]}
+        demo={{ name: "proof", label: "Watch a short demo" }}
       />
       <Reveal>
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -924,6 +1023,25 @@ function VerifyRequest() {
   const [verdict, setVerdict] = useState<IntentVerdict | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A sample is signed in this browser by a throwaway key, so the account's linked keys do not include it.
+  // It shows what a forged request looks like: every check passes except the key checks.
+  const loadSample = () => {
+    const sk = ed25519.utils.randomPrivateKey();
+    const now = new Date();
+    const signed = signIntent(sk, {
+      chainId: "qorechain-diana",
+      account: DEMO_ACCOUNT,
+      keyHex: Array.from(ed25519.getPublicKey(sk), (x) => x.toString(16).padStart(2, "0")).join(""),
+      to: "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2",
+      uqor: 500_000n,
+      nonce: newNonce(),
+      issuedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 300_000).toISOString(),
+    });
+    setText(JSON.stringify(signed, null, 2));
+    setVerdict(null);
+    setErr(null);
+  };
   const run = async () => {
     setErr(null);
     setVerdict(null);
@@ -953,8 +1071,14 @@ function VerifyRequest() {
     <section id="verify" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
       <SectionHead
         fig="Authenticated requests"
-        title="Trust the signature, not the message."
-        sub="An agent's payment request is signed text with an expiry and a one-time nonce. Paste one to check it against the account's keys on the chain. Replay protection here lasts for this page visit; the CLI can keep a nonce file."
+        title="Check an agent's payment request."
+        sub="An agent asks to pay by sending signed text with an expiry and a one-time number. QoreTrail accepts it only if every check passes against the chain."
+        steps={[
+          "Create a request with the CLI, or press Load a sample.",
+          "Paste it into the box and press Verify.",
+          "Read the checks. The first one that fails explains why it was rejected. Pressing Verify twice shows replay protection.",
+        ]}
+        demo={{ name: "verify", label: "Watch a short demo" }}
       />
       <Reveal>
         <div className="edge glass rounded-2xl p-5 sm:p-6">
@@ -975,11 +1099,20 @@ function VerifyRequest() {
             >
               {busy ? "Checking…" : "Verify"}
             </button>
+            <button
+              onClick={loadSample}
+              className="rounded-lg border border-line-2 bg-white px-3.5 py-1.5 text-[13px] font-medium text-violet transition hover:bg-violet/10"
+            >
+              Load a sample
+            </button>
             <span className="text-[12.5px] text-faint">
-              Create one with:{" "}
-              <span className="font-mono">qoretrail agent intent sign &lt;to&gt; &lt;qor&gt;</span>
+              Real one: <span className="font-mono">qoretrail agent intent sign &lt;to&gt; &lt;qor&gt;</span>
             </span>
           </div>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-faint">
+            The sample is signed by a throwaway key made in your browser, so the account does not list it. It
+            shows what a forged request looks like.
+          </p>
           {err && <p className="mt-4 text-[13.5px] text-bad">{err}</p>}
           {verdict && (
             <div className="mt-5">
@@ -989,12 +1122,19 @@ function VerifyRequest() {
                 </Badge>
                 <Provenance kind="live" />
               </div>
+              <p className="mb-2 text-[13.5px] text-dim">
+                {verdict.accepted
+                  ? "Every check passed, so this request would be sent to the chain."
+                  : `Not sent. ${verdict.checks.find((c) => !c.passed)?.detail ?? ""}.`}
+              </p>
               <ul className="divide-y divide-line text-[13px]">
                 {verdict.checks.map((c) => (
-                  <li key={c.name} className="grid grid-cols-[56px_150px_1fr] gap-3 py-2">
+                  <li key={c.name} className="grid grid-cols-[44px_1fr] gap-3 py-2">
                     <span className={c.passed ? "text-ok" : "text-bad"}>{c.passed ? "pass" : "fail"}</span>
-                    <span className="font-mono text-[12px] text-dim">{c.name}</span>
-                    <span className="text-dim">{c.detail}</span>
+                    <span>
+                      <span className="font-mono text-[12px] text-fg">{c.name}</span>
+                      <span className="block text-dim">{c.detail}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1035,7 +1175,7 @@ function How() {
       <SectionHead
         fig="How it works"
         title="Three steps, all on chain."
-        sub="The analyzer reads the same state the chain enforces, so the worst case it reports is the one an attacker would face."
+        sub="QoreTrail reads the same state the chain enforces, so the worst case it shows is the one an attacker would face."
       />
       <div className="grid gap-4 md:grid-cols-3">
         {steps.map(([n, t, d], i) => (
