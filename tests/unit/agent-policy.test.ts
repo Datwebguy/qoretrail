@@ -85,3 +85,12 @@ describe("policy check", () => {
     expect(run(s, { requireActiveKey: true }).ok).toBe(false);
   });
 });
+
+describe("allowedRecipients", () => {
+  it("accepts qor1 addresses only", () => {
+    expect(
+      validatePolicy({ allowedRecipients: ["qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2"] }).errors,
+    ).toEqual([]);
+    expect(validatePolicy({ allowedRecipients: ["0xabc"] }).errors.length).toBe(1);
+  });
+});

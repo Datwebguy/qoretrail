@@ -1,0 +1,1 @@
+{"authenticators":[{"scheme":"ed25519","pubkey_hex":"343061cb903159b8fc6dc88f229175cf5f392ff5e7b910b960b825ccda33f22f","permissions":["send"],"expiry_unix":"1798731066","label":"qoretrail-demo","created_at_unix":"1796139066","revoked":false,"has_spend_rule":false}]}

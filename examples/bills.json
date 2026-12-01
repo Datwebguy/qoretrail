@@ -1,0 +1,8 @@
+[
+  { "to": "qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2", "qor": "0.5", "memo": "bill 1: allowed payee" },
+  {
+    "to": "qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea",
+    "qor": "0.5",
+    "memo": "bill 2: payee not on the allowlist"
+  }
+]

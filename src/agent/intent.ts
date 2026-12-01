@@ -105,7 +105,7 @@ export interface IntentVerdict {
 
 export function verifyIntent(
   signed: SignedIntent,
-  ctx: { analysis: AgentAnalysis; chainId: string; now: Date; nonces: NonceStore },
+  ctx: { analysis: AgentAnalysis; chainId: string; now: Date; nonces: NonceStore; allowedRecipients?: readonly string[] },
 ): IntentVerdict {
   const checks: IntentCheck[] = [];
   const add = (name: string, passed: boolean, detail: string) => checks.push({ name, passed, detail });
@@ -123,6 +123,10 @@ export function verifyIntent(
   add("chain", intent.chainId === ctx.chainId, `intent names ${intent.chainId}, verifier expects ${ctx.chainId}`);
   add("account", intent.account === ctx.analysis.address, `intent is for ${intent.account}`);
   add("recipient", ADDR.test(intent.to), "the recipient is a qor1 address");
+  if (ctx.allowedRecipients) {
+    const ok = ctx.allowedRecipients.includes(intent.to);
+    add("recipient_allowed", ok, ok ? "the recipient is on the allowlist" : "the recipient is not on the allowlist");
+  }
   add("nonce_format", NONCE.test(intent.nonce), "the nonce is 128 random bits in hex");
 
   let sigOk: boolean;

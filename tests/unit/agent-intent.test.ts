@@ -139,3 +139,24 @@ describe("signed payment intents", () => {
     expect(v.advisories.join(" ")).toContain("per-payment limit");
   });
 });
+
+describe("recipient allowlist", () => {
+  const ctx = (allowed?: string[]) => ({
+    analysis: analyzeAgent(snapshot(), NOW),
+    chainId: "qorechain-diana",
+    now: NOW,
+    nonces: new MemoryNonceStore(),
+    ...(allowed ? { allowedRecipients: allowed } : {}),
+  });
+  it("accepts a listed recipient and rejects any other", () => {
+    expect(verifyIntent(signIntent(sk, intent()), ctx([TO])).accepted).toBe(true);
+    const v = verifyIntent(signIntent(sk, intent()), ctx([ACCOUNT]));
+    expect(v.accepted).toBe(false);
+    expect(v.checks.filter((c) => !c.passed).map((c) => c.name)).toEqual(["recipient_allowed"]);
+  });
+  it("does not check recipients when no list is given", () => {
+    expect(
+      verifyIntent(signIntent(sk, intent()), ctx()).checks.some((c) => c.name === "recipient_allowed"),
+    ).toBe(false);
+  });
+});

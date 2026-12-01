@@ -18,6 +18,11 @@ export interface Policy {
   allowedPermissions?: string[];
   /** Fail when an active key can move native tokens with no limit of a given kind. Default: true. */
   forbidUnbounded?: boolean;
+  /**
+   * Recipients an agent's payments may go to. The chain cannot restrict this, so it is enforced before signing:
+   * `agent intent verify` and `agent run` reject any request to another address. `agent check` cannot see recipients.
+   */
+  allowedRecipients?: string[];
   /** Fail when no key is active (a policy for an agent that must exist). Default: false. */
   requireActiveKey?: boolean;
 }
@@ -51,13 +56,15 @@ const fmt = (n: bigint): string => {
 export function validatePolicy(p: unknown): { policy: Policy; errors: string[] } {
   const errors: string[] = [];
   const o = (p ?? {}) as Record<string, unknown>;
-  const known = new Set(["maxPerPaymentQor", "maxPerDayQor", "maxWorstCaseQor", "maxExpiryDays", "allowedPermissions", "forbidUnbounded", "requireActiveKey"]);
+  const known = new Set(["maxPerPaymentQor", "maxPerDayQor", "maxWorstCaseQor", "maxExpiryDays", "allowedPermissions", "allowedRecipients", "forbidUnbounded", "requireActiveKey"]);
   if (typeof p !== "object" || p === null || Array.isArray(p)) return { policy: {}, errors: ["the policy must be a JSON object"] };
   for (const k of Object.keys(o)) if (!known.has(k)) errors.push(`unknown field "${k}"`);
   for (const k of ["maxPerPaymentQor", "maxPerDayQor", "maxWorstCaseQor"] as const)
     if (o[k] !== undefined && (typeof o[k] !== "string" || parseQor(o[k]) === null)) errors.push(`${k} must be a QOR amount string such as "1.5"`);
   if (o["maxExpiryDays"] !== undefined && (typeof o["maxExpiryDays"] !== "number" || !Number.isFinite(o["maxExpiryDays"]) || o["maxExpiryDays"] < 0)) errors.push("maxExpiryDays must be a number of days, zero or more");
   if (o["allowedPermissions"] !== undefined && (!Array.isArray(o["allowedPermissions"]) || o["allowedPermissions"].some((x) => typeof x !== "string"))) errors.push("allowedPermissions must be a list of permission names");
+  if (o["allowedRecipients"] !== undefined && (!Array.isArray(o["allowedRecipients"]) || o["allowedRecipients"].some((x) => typeof x !== "string" || !/^qor1[02-9ac-hj-np-z]{38,58}$/.test(x))))
+    errors.push("allowedRecipients must be a list of qor1 addresses");
   for (const k of ["forbidUnbounded", "requireActiveKey"]) if (o[k] !== undefined && typeof o[k] !== "boolean") errors.push(`${k} must be true or false`);
   return { policy: errors.length ? {} : (o as Policy), errors };
 }

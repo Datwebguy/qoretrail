@@ -27,9 +27,12 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Quick start](#quick-start)
 - [Proof run](#proof-run)
 - [Authenticated messaging](#authenticated-messaging)
+- [Recipient allowlist](#recipient-allowlist)
+- [Testnet addresses](#testnet-addresses)
 - [Evidence classes](#evidence-classes)
 - [Limits of this tool](#limits-of-this-tool)
 - [Development](#development)
+- [AI usage](#ai-usage)
 - [Credits](#credits)
 - [License](#license)
 
@@ -101,6 +104,7 @@ The address above is a throwaway testnet account used by our own runs.
 | `agent pay <to> <qor>` | Attempt a payment as the agent and seal the decision (testnet) |
 | `agent intent sign <to> <qor>` | Sign a payment request with the agent key: chain, account, key, recipient, amount, nonce and expiry (testnet keys file) |
 | `agent intent verify <file> [--nonces <file>]` | Accept a request only if the signature, linked key, expiry and nonce all check out (read-only) |
+| `agent run <bills.json> [--policy <file>]` | A bill-paying agent: for each bill it signs an intent, verifies it against the chain and the recipient allowlist, and only then pays. The chain still decides (testnet) |
 | `agent revoke` | Revoke the agent key (testnet) |
 | `evidence list <dir>` / `evidence verify <dir>` | List and verify sealed runs offline |
 
@@ -124,6 +128,28 @@ All six runs in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) verify 
 
 An agent's payment request is a signed text, not a trusted message. `agent intent sign` produces an ed25519-signed intent that names the chain, the owner account, the agent key, the recipient, the amount, a random 128-bit nonce and an expiry (at most 10 minutes). `agent intent verify` reads the account's keys from the chain and accepts the intent only if the signature matches, the key is an active linked key of that account, the intent has not expired and its nonce was never seen. A rejected check never consumes the nonce. This keeps forged, stale and replayed requests away from the chain; the spending rules still decide every payment.
 
+## Recipient allowlist
+
+The chain's spending rules limit amounts, not destinations: a native send can go to any address. QoreTrail closes that gap before signing. Put `allowedRecipients` in your policy file ([`examples/policy.json`](examples/policy.json)) and `agent intent verify` and `agent run` reject any request to another address, so it never reaches the chain. `agent check` cannot see recipients, so it does not claim to check them.
+
+```bash
+node dist/cli/main.js agent run examples/bills.json --policy examples/policy.json
+```
+
+In the recorded run of that command, the first bill (an allowed payee) reached the chain and was refused there because the key's daily limit was already spent, and the second bill (a payee not on the list) was never sent.
+
+## Testnet addresses
+
+All on the QoreChain Diana testnet (`qorechain-diana`):
+
+| Role | Address |
+| --- | --- |
+| Owner account (holds the agent's rules) | `qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea` |
+| Gas wallet and payment recipient | `qor1e6r43qcymdu0mksakklylt35n8k58ns2santd2` |
+| Agent key (ed25519 public key) | `343061cb903159b8fc6dc88f229175cf5f392ff5e7b910b960b825ccda33f22f` |
+
+These are throwaway testnet accounts.
+
 ## Evidence classes
 
 Every record says what kind of evidence it is, and a result never claims more than its class allows.
@@ -142,7 +168,7 @@ Derived records (the analysis, the payment decision) list their premises and are
 ## Limits of this tool
 
 - The rules query does not expose how much an agent has already spent today, so the until-expiry figure counts each remaining UTC day at its full cap and is an upper bound. A refused payment does report it.
-- Native sends have no recipient restriction in the spending rules; QoreTrail reports this and does not claim to fix it.
+- Native sends have no recipient restriction in the spending rules. QoreTrail enforces a recipient allowlist before signing, but the chain itself does not, so a leaked agent key can still pay any address up to its limits.
 - Whether the scoped EVM window also bounds calls made by a linked key is not stated in the documentation read; the window is reported as a fact about the account only.
 - Refusals before inclusion (revoked or expired keys) leave no on-chain record and are sealed as unverified.
 - Analysis never signs. Signing commands run on the testnet only.
@@ -155,6 +181,10 @@ npm run web:build    # build the website
 ```
 
 The website lives in [`web`](web) and imports the shared analyzer from `src/agent`.
+
+## AI usage
+
+Most of the code was written by an AI coding agent under human direction. How, and what the human contributed, is in [AI_USAGE.md](AI_USAGE.md).
 
 ## Credits
 

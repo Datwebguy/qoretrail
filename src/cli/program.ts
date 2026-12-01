@@ -308,6 +308,88 @@ async function main(argv: string[]): Promise<void> {
       exitCode = p.outcome === "paid" ? 0 : 1;
     });
   agent
+    .command("run")
+    .description(
+      "a bill-paying agent: for each bill it signs an intent, verifies it, and only then pays; the chain still decides",
+    )
+    .argument("<bills>", 'JSON file: [{ "to": "qor1...", "qor": "0.5", "memo": "rent" }]')
+    .option("--policy <file>", "policy file; allowedRecipients is enforced before anything is sent")
+    .action(async (billsFile: string, o: { policy?: string }) => {
+      const { ctx, tc } = signing(true);
+      const sink = ctx.sink;
+      const now = ctx.now ?? (() => new Date());
+      const bills = JSON.parse(readFileSync(billsFile, "utf8")) as Array<{
+        to?: unknown;
+        qor?: unknown;
+        memo?: unknown;
+      }>;
+      if (!Array.isArray(bills) || bills.length === 0 || bills.length > 50)
+        throw new InputError("the bills file must be a list of 1 to 50 payments");
+      const pol = o.policy ? validatePolicy(JSON.parse(readFileSync(o.policy, "utf8"))) : null;
+      if (pol?.errors.length) throw new InputError(`policy: ${pol.errors.join("; ")}`);
+      const a = await deriveActors(loadKeys());
+      const nonces = new MemoryNonceStore();
+      let failed = 0;
+      for (const [i, b] of bills.entries()) {
+        if (typeof b.to !== "string" || typeof b.qor !== "string")
+          throw new InputError(`bill ${i + 1}: needs "to" and "qor" as strings`);
+        const t0 = now();
+        const signed = signIntent(a.agent.sk, {
+          chainId: tc.chainId,
+          account: a.owner.cosmos,
+          keyHex: a.agent.pkHex,
+          to: b.to,
+          uqor: toUqor(b.qor),
+          nonce: newNonce(),
+          issuedAt: t0.toISOString(),
+          expiresAt: new Date(t0.getTime() + 120_000).toISOString(),
+        });
+        // Re-read the chain for every bill: a key revoked or a rule changed mid-run must stop the next payment.
+        const read = await readAgentSnapshot({
+          rest: tc.rest,
+          address: a.owner.cosmos,
+          sink,
+          now,
+          ...(ctx.fetchImpl ? { fetchImpl: ctx.fetchImpl } : {}),
+        });
+        const v = verifyIntent(signed, {
+          ...(pol?.policy.allowedRecipients ? { allowedRecipients: pol.policy.allowedRecipients } : {}),
+          analysis: analyzeAgent(read.snapshot, now()),
+          chainId: tc.chainId,
+          now: now(),
+          nonces,
+        });
+        const label = `bill ${i + 1}: ${b.qor} QOR -> ${b.to}`;
+        if (!v.accepted) {
+          failed++;
+          io.out(
+            `${label}\n  NOT SENT, the request failed verification: ${v.checks
+              .filter((c) => !c.passed)
+              .map((c) => sanitizeText(c.detail))
+              .join("; ")}\n`,
+          );
+          continue;
+        }
+        const ids: string[] = [];
+        const p = await agentPay(
+          tc,
+          a,
+          b.to,
+          toUqor(b.qor),
+          typeof b.memo === "string" ? b.memo : "agent payment",
+          (h) => readTxRecorded(sink, tc.rest, h, ids, now, ctx.fetchImpl),
+        );
+        const rec = sealPayment(sink, p, ids, now());
+        if (p.outcome !== "paid") failed++;
+        io.out(
+          `${label}\n  ${p.outcome === "paid" ? "PAID" : `REFUSED (${p.outcome}): ${sanitizeText(p.reason)}`}${p.txHash ? `  ${EXPLORER_TX}${p.txHash}` : ""}\n  evidence ${rec.id} (${rec.class}, ${rec.verification.status})\n`,
+        );
+        for (const n of v.advisories) io.out(`  note: ${n}\n`);
+      }
+      finishSession("agent run");
+      exitCode = failed === 0 ? 0 : 1;
+    });
+  agent
     .command("revoke")
     .description("revoke the agent key")
     .action(async () => {
@@ -453,7 +535,8 @@ async function main(argv: string[]): Promise<void> {
       "--nonces <file>",
       "file that remembers used nonces (one per line); without it, replays are not detected across runs",
     )
-    .action(async (file: string, o: { nonces?: string }) => {
+    .option("--policy <file>", "policy file; its allowedRecipients list is enforced")
+    .action(async (file: string, o: { nonces?: string; policy?: string }) => {
       const ctx = makeCtx(g(), false);
       const signed = JSON.parse(readFileSync(file, "utf8")) as SignedIntent;
       if (typeof signed.text !== "string" || typeof signed.signatureHex !== "string")
@@ -479,7 +562,10 @@ async function main(argv: string[]): Promise<void> {
           if (o.nonces) appendFileSync(o.nonces, n + "\n", { mode: 0o600 });
         },
       });
+      const pol = o.policy ? validatePolicy(JSON.parse(readFileSync(o.policy, "utf8"))) : null;
+      if (pol?.errors.length) throw new InputError(`policy: ${pol.errors.join("; ")}`);
       const v = verifyIntent(signed, {
+        ...(pol?.policy.allowedRecipients ? { allowedRecipients: pol.policy.allowedRecipients } : {}),
         analysis: analyzeAgent(read.snapshot, now()),
         chainId: ctx.network.cosmosChainId,
         now: now(),
