@@ -49,6 +49,8 @@ export function recordingFetch(
   underlying: typeof fetch = fetch,
   /** Receives the HTTP status of every completed request, by route. The SDK wraps HTTP errors, so this is the reliable signal. */
   statuses: Map<string, number> = new Map(),
+  /** "committed" for reads of included transactions (on-chain record), "head" for current state (live read). */
+  callKind: "head" | "committed" = "head",
 ): (input: string, init?: RequestInit) => Promise<Response> {
   const base = baseUrl.replace(/\/+$/, "");
   return async (input, init) => {
@@ -60,7 +62,7 @@ export function recordingFetch(
       route,
       httpMethod: "GET" as const,
       operation: route,
-      callKind: "head" as const,
+      callKind,
       attempt: 1,
       willRetry: false,
       observedAt,

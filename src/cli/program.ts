@@ -27,6 +27,21 @@ import { analyzeAgent } from "../agent/analyze.js";
 import { readAgentSnapshot } from "../agent/chain.js";
 import { sealAnalysis, toJson } from "../agent/evidence.js";
 import { renderAnalysis } from "../agent/render.js";
+import { readTxRecorded, sealPayment } from "../agent/payments.js";
+import {
+  EXPLORER_TX,
+  agentPay,
+  assertTestnet,
+  deriveActors,
+  linkAgent,
+  loadKeys,
+  registerPqKey,
+  revokeAgent,
+  sendQor,
+  toUqor,
+  uqorBalance,
+  type TxContext,
+} from "../agent/tx.js";
 import { exitCodeForError, type Report } from "../domain/report.js";
 
 export interface CliIo {
@@ -267,6 +282,135 @@ async function main(argv: string[]): Promise<void> {
         );
       finishSession([], "agent inspect");
       exitCode = 0;
+    });
+
+  // --- signing commands: testnet only, throwaway keys read from a private file ---
+  const signing = () => {
+    const ctx = makeCtx(g());
+    const tc: TxContext = {
+      rest: ctx.network.rest,
+      rpc: ctx.network.consensusRpc,
+      chainId: ctx.network.cosmosChainId,
+    };
+    assertTestnet(tc);
+    return { ctx, tc };
+  };
+  const qorText = (n: bigint) =>
+    `${(Number(n) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 })} QOR`;
+  agent
+    .command("keys")
+    .description("show the testnet agent accounts and their balances (no secrets are printed)")
+    .action(async () => {
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      for (const [name, addr] of [
+        ["owner", a.owner.cosmos],
+        ["gas wallet", a.gas.cosmos],
+      ] as const)
+        io.out(`${name.padEnd(11)} ${addr}  ${qorText(await uqorBalance(tc, addr))}\n`);
+      io.out(`agent key   ed25519 ${a.agent.pkHex.slice(0, 16)}…\n`);
+    });
+  agent
+    .command("register")
+    .description("register an account's post-quantum (ML-DSA-87) key, once")
+    .argument("<who>", "owner or gas")
+    .action(async (who: string) => {
+      if (who !== "owner" && who !== "gas") throw new InputError("register takes owner or gas.");
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      const acc = who === "owner" ? a.owner : a.gas;
+      const r = await registerPqKey(tc, acc);
+      io.out(
+        r.already
+          ? `${acc.cosmos}: key already registered\n`
+          : r.tx?.code === 0
+            ? `${acc.cosmos}: ML-DSA-87 key registered  ${EXPLORER_TX}${r.tx.hash}\n`
+            : `REFUSED code ${r.tx?.code}: ${redact(r.tx?.rawLog ?? "")}\n`,
+      );
+      exitCode = r.already || r.tx?.code === 0 ? 0 : 1;
+    });
+  agent
+    .command("fund")
+    .description("send QOR from the owner to the gas wallet")
+    .argument("<qor>", "amount in QOR")
+    .action(async (qor: string) => {
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      const r = await sendQor(tc, a.owner, a.gas.cosmos, toUqor(qor));
+      io.out(
+        r.code === 0
+          ? `sent ${qor} QOR to the gas wallet  ${EXPLORER_TX}${r.hash}\n`
+          : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
+      );
+      exitCode = r.code === 0 ? 0 : 1;
+    });
+  agent
+    .command("link")
+    .description("link the agent key to the owner's account under chain-enforced limits")
+    .requiredOption("--per-tx <qor>", "largest single payment, in QOR")
+    .requiredOption("--daily <qor>", "largest total per UTC day, in QOR")
+    .option("--hours <n>", "how long the link lasts (1 to 720)", "24")
+    .option("--label <text>", "name shown on chain", "qoretrail-agent")
+    .action(async (o: { perTx: string; daily: string; hours: string; label: string }) => {
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      const r = await linkAgent(tc, a, {
+        perTxUqor: toUqor(o.perTx),
+        dailyUqor: toUqor(o.daily),
+        hours: Number(o.hours),
+        label: o.label,
+      });
+      io.out(
+        r.code === 0
+          ? `agent linked: per payment ${o.perTx} QOR, per UTC day ${o.daily} QOR, ${o.hours} h  ${EXPLORER_TX}${r.hash}\n`
+          : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
+      );
+      exitCode = r.code === 0 ? 0 : 1;
+    });
+  agent
+    .command("pay")
+    .description("the agent tries a payment from the owner's account; the chain decides")
+    .argument("<to>", "recipient qor1… address")
+    .argument("<qor>", "amount in QOR")
+    .option("--memo <text>", "memo", "agent payment")
+    .action(async (to: string, qor: string, o: { memo: string }) => {
+      const { ctx, tc } = signing();
+      const sink = ctx.http.sink;
+      if (!sink) throw new QoretrailError("INTERNAL", "evidence sink missing");
+      const now = ctx.now ?? (() => new Date());
+      const a = await deriveActors(loadKeys());
+      const ids: string[] = [];
+      const p = await agentPay(tc, a, to, toUqor(qor), o.memo, (h) =>
+        readTxRecorded(sink, tc.rest, h, ids, now, ctx.http.fetchImpl),
+      );
+      const rec = sealPayment(sink, p, ids, now());
+      const line =
+        p.outcome === "paid"
+          ? `PAID ${qor} QOR -> ${to}`
+          : p.outcome === "refused_in_block"
+            ? `REFUSED BY THE CHAIN (in block): ${p.reason}`
+            : p.outcome === "refused_before_inclusion"
+              ? `REFUSED BEFORE INCLUSION: ${p.reason}`
+              : `NOT COMPLETED: ${p.reason}`;
+      io.out(
+        `${line}\n${p.txHash ? `  ${EXPLORER_TX}${p.txHash}\n` : ""}  evidence ${rec.id} (${rec.class}, ${rec.verification.status})\n`,
+      );
+      finishSession([], "agent pay");
+      exitCode = p.outcome === "paid" ? 0 : 1;
+    });
+  agent
+    .command("revoke")
+    .description("revoke the agent key")
+    .action(async () => {
+      const { tc } = signing();
+      const a = await deriveActors(loadKeys());
+      const r = await revokeAgent(tc, a);
+      io.out(
+        r.code === 0
+          ? `agent revoked  ${EXPLORER_TX}${r.hash}\n`
+          : `REFUSED code ${r.code}: ${redact(r.rawLog)}\n`,
+      );
+      exitCode = r.code === 0 ? 0 : 1;
     });
 
   program
