@@ -1,8 +1,1 @@
-{
-  "network": "QoreChain Diana testnet",
-  "runId": "20261201-151943-483d3c94",
-  "startedAt": "2026-12-01T15:19:43.295Z",
-  "tool": "qoretrail",
-  "transport": "network",
-  "version": "0.1.0"
-}
+{"network":"QoreChain Diana testnet","runId":"20261201-151943-483d3c94","startedAt":"2026-12-01T15:19:43.295Z","tool":"qoretrail","transport":"network","version":"0.1.0"}

@@ -55,7 +55,7 @@ interface Ctx {
 /** One CLI invocation runs one command, so one evidence session per process. */
 let session: { sink: TransportEvidence; writer?: RunWriter } | undefined;
 
-function makeCtx(g: GlobalOpts): Ctx {
+function makeCtx(g: GlobalOpts, persist = true): Ctx {
   const network = resolveNetwork(g.network, {
     rest: g.rest ?? process.env["QORETRAIL_REST_URL_OVERRIDE"],
     rpc: g.rpc,
@@ -64,19 +64,20 @@ function makeCtx(g: GlobalOpts): Ctx {
   const now = io.now ?? (() => new Date());
   const transport = io.fetchImpl ? ("fixture" as const) : ("network" as const);
   // Opt-in: persist the run (raw bytes, sealed records, manifest). Nothing is written unless asked.
-  const writer = g.evidenceDir
-    ? new RunWriter(
-        g.evidenceDir,
-        `${now().toISOString().replace(/[-:.]/g, "").replace("T", "-").slice(0, 15)}-${randomBytes(4).toString("hex")}`,
-        {
-          tool: "qoretrail",
-          version: packageVersion(),
-          network: network.label,
-          transport,
-          startedAt: now().toISOString(),
-        },
-      )
-    : undefined;
+  const writer =
+    g.evidenceDir && persist
+      ? new RunWriter(
+          g.evidenceDir,
+          `${now().toISOString().replace(/[-:.]/g, "").replace("T", "-").slice(0, 15)}-${randomBytes(4).toString("hex")}`,
+          {
+            tool: "qoretrail",
+            version: packageVersion(),
+            network: network.label,
+            transport,
+            startedAt: now().toISOString(),
+          },
+        )
+      : undefined;
   const sink = new TransportEvidence({
     network: { label: network.label, cosmosChainId: network.cosmosChainId, evmChainId: network.evmChainId },
     clientVersion: packageVersion(),
@@ -182,8 +183,9 @@ async function main(argv: string[]): Promise<void> {
     });
 
   // --- signing commands: testnet only, throwaway keys read from a private file ---
-  const signing = () => {
-    const ctx = makeCtx(g());
+  const signing = (persist = false) => {
+    // Only a payment attempt is sealed as a run; setup commands leave no half-written run behind.
+    const ctx = makeCtx(g(), persist);
     const tc: TxContext = {
       rest: ctx.network.rest,
       rpc: ctx.network.consensusRpc,
@@ -271,7 +273,7 @@ async function main(argv: string[]): Promise<void> {
     .argument("<qor>", "amount in QOR")
     .option("--memo <text>", "memo", "agent payment")
     .action(async (to: string, qor: string, o: { memo: string }) => {
-      const { ctx, tc } = signing();
+      const { ctx, tc } = signing(true);
       const sink = ctx.sink;
       if (!sink) throw new QoretrailError("INTERNAL", "evidence sink missing");
       const now = ctx.now ?? (() => new Date());
