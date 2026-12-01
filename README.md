@@ -33,7 +33,6 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [Evidence classes](#evidence-classes)
 - [What is enforced where](#what-is-enforced-where)
 - [Development](#development)
-- [AI usage](#ai-usage)
 - [Credits](#credits)
 - [License](#license)
 
@@ -201,10 +200,6 @@ npm run web:build    # build the website
 ```
 
 The website lives in [`web`](web) and imports the shared analyzer from `src/agent`.
-
-## AI usage
-
-Built with an AI coding agent under human direction. The workflow, the generated work and the human contribution are in [AI_USAGE.md](AI_USAGE.md).
 
 ## Credits
 
