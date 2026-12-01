@@ -1,28 +1,67 @@
+<div align="center">
+
+<img src="web/public/favicon.svg" alt="" width="56">
+
 # QoreTrail
+
+**Trace. Test. Verify.**
+
+See the worst an AI agent can do on QoreChain before you give it money, then watch the chain prove it.
 
 [![CI](https://github.com/Datwebguy/qoretrail/actions/workflows/ci.yml/badge.svg)](https://github.com/Datwebguy/qoretrail/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Node 22](https://img.shields.io/badge/node-22-339933.svg)
 
-**CrossVM preflight, test automation and execution diagnostics for QoreChain.**
+[Live analyzer](https://qoretrail.vercel.app) · [Proof run](#proof-run) · [Quick start](#quick-start)
 
-QoreTrail tells you whether an EVM → QoreChain Native (CosmWasm) integration can run on the network *right now*, tests it repeatably, and explains what happened to a transaction — using only what the public network exposes. It is a CLI and a TypeScript library, with machine-readable reports for CI.
+<img src="docs/assets/analyzer.png" alt="QoreTrail analyzing the demo agent account: one active key, 1 QOR per payment, 3 QOR per UTC day" width="820">
 
-<p align="center"><img src="docs/assets/dashboard-transaction.png" alt="QoreTrail dashboard: transaction view" width="780"></p>
+</div>
 
-## Features
+## Contents
 
-- **Network preflight** — verifies chain identity, then reads the live CrossVM state: precompile `0x…0901` activation, module flag, circuit breaker, target allowlist and governance pins, plus the caller's EVM authorisation window.
-- **Calldata and dry-run** — canonical `executeCrossVMCall(uint8,string,bytes)` encoding and an explicit `eth_call` simulation, with revert reasons decoded and classified. A dry-run is a simulation: it never proves that state was changed or persisted.
-- **Transaction inspection** — EVM receipt and logs, the matching Cosmos transaction and its CrossVM events, message-record lookup, and correlations that rest on exact evidence only. Synchronous and queued execution are reported separately.
-- **Live diagnostics** — opt-in, read-only checks against the testnet: chain identity, readiness, governance-pin integrity, bridge refusal of a made-up target, trace availability and the message route. They are diagnostics, not CrossVM integration tests. An offline fixture suite is also included for development and CI; its results come from recorded or synthetic fixtures, not the network.
-- **CI-ready output** — versioned JSON report ([schema](docs/report.schema.v1.json)) and stable exit codes.
-- **Dashboard** — a single-file, script-free HTML view of readiness, targets, test runs, a transaction and the evidence behind every result.
+- [Why](#why)
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [Quick start](#quick-start)
+- [Proof run](#proof-run)
+- [Evidence classes](#evidence-classes)
+- [Limits of this tool](#limits-of-this-tool)
+- [Development](#development)
+- [Credits](#credits)
+- [License](#license)
 
-Every finding carries an evidence id: the endpoint, route or method, observation time and outcome that produced it.
+## Why
+
+QoreChain enforces agent permissions on chain: an owner links an agent key and attaches spending rules (per payment, per UTC day, allowed tokens, allowed EVM calls, expiry). The rules are strong, but they are easy to misread. A zero means no limit, a per-token entry replaces the rule-level limits, and the first enabled account rule governs any key without its own. QoreTrail reads that state and answers one question in plain language: if this key is hijacked, what is the most it can move?
+
+## What it does
+
+- **Analyze.** Reads an account's linked keys, spending rules, EVM window and the chain's own permission list, then computes per key the maximum per payment, per UTC day and until expiry, what the key can reach, and findings such as no daily limit, any token allowed, any recipient allowed, or a permission that spending rules do not bound.
+- **Prove.** Sends payments with a linked agent key on the testnet and reads each included transaction back, so the decision shown (paid, or refused with the chain's reason) is the chain's, not ours.
+- **Seal.** Every observation and decision is stored as a content-addressed evidence record with the raw response, in a run directory that anyone can verify offline.
+
+The website performs the analysis in your browser against the public testnet REST API. The CLI does the same and can also run the signing steps (testnet only).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Chain REST API] -->|rules, keys, window, permission list| B[Snapshot]
+  B --> C[analyzeAgent: pure function]
+  C --> D[Worst case, reach, findings]
+  A -->|included transaction| E[Payment decision]
+  D --> F[Sealed evidence records]
+  E --> F
+  F --> G[Run directory: records, raw bytes, manifest]
+  G --> H[Offline verify]
+```
+
+The analyzer has no dependencies and no I/O, so the website and the CLI run the same code. Reads go through a recording layer that keeps the status, bytes and SHA-256 of every response, including failures. Only an HTTP 404 on the rules and key routes means "nothing stored"; any other failure is an error, never "no limits".
 
 ## Quick start
 
-Requires Node.js 20 or newer.
+Requires Node.js 22.
 
 ```bash
 git clone https://github.com/Datwebguy/qoretrail.git
@@ -30,69 +69,75 @@ cd qoretrail
 npm ci
 npm run build
 
-node dist/cli/main.js status                       # live testnet readiness
-node dist/cli/main.js check --contract <qor1…>     # readiness for one target
-node dist/cli/main.js test                         # offline Test Lab
+node dist/cli/main.js agent inspect qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea
+node dist/cli/main.js agent inspect <address> --json --evidence-dir ./evidence
+node dist/cli/main.js evidence verify evidence/diana-2026-12-01
 ```
 
-The commands below use the built binary as `qoretrail` (`node dist/cli/main.js`, or `npm link` to put it on your path).
-
-## Commands
+The address above is a throwaway testnet account used by our own runs.
 
 | Command | Purpose |
-|---|---|
-| `qoretrail status` | Network identity and CrossVM readiness |
-| `qoretrail targets [--verify-pins]` | Live allowlist and governance pins |
-| `qoretrail check --contract <qor1…> [--caller <addr>] [--via-contract <0x…>]` | Readiness for a specific target and caller |
-| `qoretrail encode --contract <qor1…> --payload '<json>'` | `executeCrossVMCall` calldata (nothing is sent) |
-| `qoretrail dry-run --from <0x…> --contract <qor1…> --payload '<json>'` | Read-only `eth_call` simulation |
-| `qoretrail inspect <hash> [--replay]` | EVM or Cosmos transaction view with CrossVM events |
-| `qoretrail test [--live-read-only]` | Live read-only diagnostics (`--live-read-only`), or the offline fixture suite |
-| `qoretrail report --format json\|html [--out file]` | Export a report |
-| `qoretrail dashboard --out dashboard.html [--tx <hash>] [--with-tests]` | Single-file HTML dashboard |
+| --- | --- |
+| `agent inspect <address>` | Read and analyze an account (read-only) |
+| `agent keys` | Create the throwaway testnet keys in a private file |
+| `agent register <owner\|gas>` | Register a post-quantum key (testnet) |
+| `agent fund <qor>` | Fund the agent's account from the gas wallet (testnet) |
+| `agent link --per-tx --daily [--hours]` | Link an agent key with spending rules (testnet) |
+| `agent pay <to> <qor>` | Attempt a payment as the agent and seal the decision (testnet) |
+| `agent revoke` | Revoke the agent key (testnet) |
+| `evidence list <dir>` / `evidence verify <dir>` | List and verify sealed runs offline |
 
-Global options: `--network testnet|mainnet`, `--json`, `--timeout <ms>`, `--retries <n>`, `--strict`, `--history <file.jsonl>`, `--rest`, `--rpc`, `--evm-rpc`, `--node 2`. Full reference: [docs/CLI.md](docs/CLI.md).
+Signing commands refuse mainnet and read keys only from a file with mode 0600 that is never printed or committed.
 
-## Readiness states
+## Proof run
 
-| State | Meaning |
-|---|---|
-| `READY` | Every required check passed and nothing is left unchecked |
-| `WARNING` | The path looks usable but something relevant was not checked (for example the caller window) |
-| `BLOCKED` | A required check definitively failed |
-| `NOT_SUPPORTED` | The path is not available on this network (for example mainnet today) |
-| `UNKNOWN` | An endpoint or response could not be read; the result is never guessed |
+On 2026-12-01 the demo agent was linked with 1 QOR per payment and 3 QOR per UTC day and asked to pay five times. The chain's decisions, read back from the included transactions:
 
-## Exit codes
+| Attempt | Outcome | Chain's reason |
+| --- | --- | --- |
+| 0.5 QOR | Paid | |
+| 5 QOR | Refused | per-tx limit exceeded |
+| 1 QOR | Paid | |
+| 1 QOR | Paid | |
+| 0.5 QOR | Refused | daily limit exceeded: spent 3000000, remaining 0 |
 
-`0` ok · `1` a check failed · `2` invalid input · `3` indeterminate (a required check could not be read) · `4` internal error. Warnings exit `0` unless `--strict` is set.
+All six runs in [`evidence/diana-2026-12-01`](evidence/diana-2026-12-01) verify offline with `evidence verify`. The transaction hashes are in each record and open in the [explorer](https://explore.qore.network).
 
-## Configuration
+## Evidence classes
 
-Public endpoints work without any configuration. To override them, set environment variables (for example with `node --env-file=.env …`) or use the matching flags; see [.env.example](.env.example). QoreTrail has no key, mnemonic or signer settings.
+Every record says what kind of evidence it is, and a result never claims more than its class allows.
 
-## Safety model
+| Class | Meaning |
+| --- | --- |
+| `live_observation` | Read from the network at the time shown |
+| `historical_observation` | A committed transaction read back by hash |
+| `source_documented` | Stated in the official documentation |
+| `simulation` | Produced by a simulation, not by the chain |
+| `inference` | Derived by us from other records |
+| `test_fixture` | Test data, never presented as live |
 
-QoreTrail is read-only. It issues `GET` requests and a short allowlist of read-only JSON-RPC methods; transaction-sending methods are blocked in code before any request is made. It never asks for, stores or logs private keys, never opens or widens authorisation windows, and never broadcasts. Responses are validated against schemas, bounded in size and time, and rendered with escaping.
+Derived records (the analysis, the payment decision) list their premises and are only `verified` when every premise is.
+
+## Limits of this tool
+
+- The rules query does not expose how much an agent has already spent today, so the until-expiry figure counts each remaining UTC day at its full cap and is an upper bound. A refused payment does report it.
+- Native sends have no recipient restriction in the spending rules; QoreTrail reports this and does not claim to fix it.
+- Whether the scoped EVM window also bounds calls made by a linked key is not stated in the documentation read; the window is reported as a fact about the account only.
+- Refusals before inclusion (revoked or expired keys) leave no on-chain record and are sealed as unverified.
+- Analysis never signs. Signing commands run on the testnet only.
 
 ## Development
 
 ```bash
-npm test               # offline unit, contract and CLI tests
-npm run typecheck && npm run lint && npm run format:check
-npm run test:integration   # opt-in, read-only, public testnet
+npm run check        # typecheck, lint, format, tests
+npm run web:build    # build the website
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+The website lives in [`web`](web) and imports the shared analyzer from `src/agent`.
 
-## Built with
+## Credits
 
-- [`@qorechain/evm`](https://www.npmjs.com/package/@qorechain/evm) — official QoreChain EVM package (precompile addresses, EVM-window parsing, address conversion)
-- [`viem`](https://viem.sh/) — ABI encoding and decoding
-- [`zod`](https://zod.dev/) — response validation
-- [`commander`](https://github.com/tj/commander.js) — CLI
-
-The CrossVM ABI in `fixtures/official/` is copied verbatim from [qorechain-core](https://github.com/qorechain/qorechain-core) (Apache-2.0).
+Built on the [QoreChain SDK](https://www.npmjs.com/package/@qorechain/sdk) and its official workshop example (Apache-2.0), [viem](https://viem.sh), [CosmJS](https://github.com/cosmos/cosmjs), [noble-curves](https://github.com/paulmillr/noble-curves), [zod](https://zod.dev), [commander](https://github.com/tj/commander.js), [React](https://react.dev), [Vite](https://vite.dev), [Tailwind CSS](https://tailwindcss.com), [Motion](https://motion.dev) and [Lenis](https://lenis.darkroom.engineering).
 
 ## License
 
