@@ -388,7 +388,10 @@ function Hero({
                 "Check it against your own limits below.",
               ]}
             />
-            <DemoClip name="analyze" label="Watch a short demo" />
+            <div className="flex flex-wrap gap-x-3">
+              <DemoClip name="qoretrail-demo" label="Watch the 2-minute video" />
+              <DemoClip name="analyze" label="Watch a short demo" />
+            </div>
           </Reveal>
         </div>
         <div className="relative flex justify-center lg:justify-end">
