@@ -5,7 +5,7 @@ import { sealAnalysis } from "../../src/agent/evidence.js";
 import { runCli } from "../../src/cli/program.js";
 import { QoretrailError } from "../../src/core/errors.js";
 import { TransportEvidence } from "../../src/evidence/transport.js";
-import { fakeFetch, type Routes } from "../../src/lab/fixture-network.js";
+import { fakeFetch, type Routes } from "../helpers/fake-fetch.js";
 
 // Offline tests. Every response below is a hand-written fixture in the shape the testnet returns (checked against a
 // live response on 2026-12-01). Nothing here is a network result, so all evidence is class test_fixture.

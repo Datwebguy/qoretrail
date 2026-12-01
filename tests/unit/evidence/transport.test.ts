@@ -1,139 +1,90 @@
 import { describe, expect, it } from "vitest";
-import { EvidenceLog } from "../../../src/core/evidence.js";
-import { requestJson, type HttpOptions } from "../../../src/core/http.js";
-import { callKindFor } from "../../../src/adapters/evm.js";
-import { TransportEvidence } from "../../../src/evidence/transport.js";
 import { verifyId } from "../../../src/evidence/seal.js";
+import {
+  TransportEvidence,
+  type TransportObservation,
+  type TransportOutcome,
+} from "../../../src/evidence/transport.js";
 
-// Offline tests: an injected fetch, so every record must be class test_fixture.
-const sink = () =>
-  new TransportEvidence({ network: { label: "fixture" }, clientVersion: "test", transport: "fixture" });
-const opts = (f: typeof fetch, s = sink()): HttpOptions => ({
-  timeoutMs: 1000,
-  maxRetries: 1,
-  maxResponseBytes: 128,
-  retryDelayMs: 0,
-  fetchImpl: f,
-  sink: s,
-});
-const respond = (status: number, body: string, headers: Record<string, string> = {}) =>
-  (async () => new Response(body, { status, headers })) as unknown as typeof fetch;
-const req = {
-  sourceType: "rest" as const,
+// Offline tests of the transport sink: every outcome is hand-built test data, so classes follow the sink's transport.
+const mk = (transport: "network" | "fixture" = "fixture", keepRaw?: boolean) =>
+  new TransportEvidence({
+    network: { label: "t" },
+    clientVersion: "t",
+    transport,
+    ...(keepRaw === undefined ? {} : { keepRaw }),
+  });
+const obs = (outcome: TransportOutcome, over: Partial<TransportObservation> = {}): TransportObservation => ({
+  sourceKind: "rest",
   baseUrl: "https://user:pw@x.invalid/?api_key=s3cret",
   route: "/r",
-};
+  httpMethod: "GET",
+  operation: "/r",
+  callKind: "head",
+  attempt: 1,
+  willRetry: false,
+  observedAt: "2026-01-01T00:00:00Z",
+  outcome,
+  ...over,
+});
+const ok = (body: string, status = 200, headers: Record<string, string> = {}): TransportOutcome => ({
+  kind: "response",
+  status,
+  body: Buffer.from(body),
+  headers,
+});
 
-describe("transport evidence", () => {
-  it("ok response: full raw bytes kept, verified at transport level, fixture class", async () => {
-    const s = sink();
-    const r = await requestJson(
-      new EvidenceLog(),
-      opts(respond(200, '{"a":1}', { "content-type": "application/json", "set-cookie": "x=y" }), s),
-      req,
+describe("transport sink", () => {
+  it("a complete JSON 200 is verified, keeps the raw bytes, and its id recomputes", () => {
+    const s = mk();
+    const r = s.observe(obs(ok('{"a":1}', 200, { "content-type": "application/json", "set-cookie": "x=y" })));
+    expect(r.verification.status).toBe("verified");
+    expect(Buffer.from(s.rawBytes(r.raw!.sha256)!).toString()).toBe('{"a":1}');
+    expect(verifyId(r as never)).toBe(true);
+  });
+  it("credentials and secret query parameters never reach the record", () => {
+    const r = mk().observe(obs(ok("{}")));
+    expect(JSON.stringify(r)).not.toMatch(/pw@|s3cret/);
+    expect(r.source.endpoint).not.toMatch(/[^:]\/\/r$/);
+  });
+  it("class follows the call kind and the transport; a fixture sink is always test data", () => {
+    expect(mk("network").observe(obs(ok("{}"))).class).toBe("live_observation");
+    expect(mk("network").observe(obs(ok("{}"), { callKind: "committed" })).class).toBe(
+      "historical_observation",
     );
-    const rec = s.store.get(r.recordId!)!;
-    expect(rec.class).toBe("test_fixture");
-    expect(rec.verification.status).toBe("verified");
-    expect(Buffer.from(s.rawBytes(rec.raw!.sha256)!).toString()).toBe('{"a":1}');
-    expect(rec.source.endpoint).not.toMatch(/pw|s3cret/);
-    expect(rec.source.endpoint).not.toMatch(/[^:]\/\/r$/);
-    expect(verifyId(rec as never)).toBe(true);
+    expect(mk("fixture").observe(obs(ok("{}"), { callKind: "committed" })).class).toBe("test_fixture");
   });
-  it("malformed JSON → unavailable, failed check, status failed", async () => {
-    const s = sink();
-    const r = await requestJson(new EvidenceLog(), opts(respond(200, "<html>"), s), req);
-    const rec = s.store.get(r.recordId!)!;
-    expect(rec.availability).toBe("unavailable");
-    expect(rec.error?.code).toBe("malformed_json");
-    expect(rec.verification.status).toBe("failed");
+  it("malformed JSON, empty bodies and HTTP errors are never verified", () => {
+    const s = mk();
+    expect(s.observe(obs(ok("<html>"))).error?.code).toBe("malformed_json");
+    expect(s.observe(obs(ok(""))).error?.code).toBe("empty_body");
+    const nf = s.observe(obs(ok('{"code":5}', 404)));
+    expect(nf.availability).toBe("not_found");
+    expect(nf.verification.status).toBe("failed");
   });
-  it("too large → nothing stored, body_complete failed", async () => {
-    const s = sink();
-    const r = await requestJson(new EvidenceLog(), opts(respond(200, "x".repeat(200)), s), req);
-    const rec = s.store.get(r.recordId!)!;
-    expect(rec.raw).toBeUndefined();
-    expect(rec.error?.code).toBe("too_large");
-    expect(rec.verification.status).toBe("failed");
+  it("an oversized body stores nothing and records why", () => {
+    const r = mk().observe(obs({ kind: "too_large", status: 200, limitBytes: 10 }));
+    expect(r.raw).toBeUndefined();
+    expect(r.error?.code).toBe("too_large");
+    expect(r.verification.status).toBe("failed");
   });
-  it("network failure: every attempt recorded, unverified, never verified", async () => {
-    const s = sink();
-    const f = (async () => {
-      throw new TypeError("fetch failed");
-    }) as unknown as typeof fetch;
-    const r = await requestJson(new EvidenceLog(), opts(f, s), req);
-    expect(r.kind).toBe("unavailable");
-    const all = s.store.allRecords();
-    expect(all).toHaveLength(2);
-    expect(
-      all.every((x) => x.verification.status === "unverified" && x.error?.code === "network_error"),
-    ).toBe(true);
+  it("timeouts and network errors are unverified, never a negative result", () => {
+    const s = mk();
+    for (const kind of ["timeout", "network_error"] as const) {
+      const r = s.observe(obs({ kind, message: "boom" }));
+      expect(r.verification.status).toBe("unverified");
+      expect(r.error?.code).toBe(kind);
+    }
   });
-  it("retried 503 is captured as its own record", async () => {
-    const s = sink();
-    let n = 0;
-    const f = (async () =>
-      new Response(n++ === 0 ? '{"e":1}' : '{"ok":1}', {
-        status: n === 1 ? 503 : 200,
-      })) as unknown as typeof fetch;
-    await requestJson(new EvidenceLog(), opts(f, s), req);
-    expect(s.store.allRecords().map((x) => x.availability)).toEqual(["unavailable", "ok"]);
+  it("privacy mode keeps only the hash and size", () => {
+    const s = mk("fixture", false);
+    const r = s.observe(obs(ok('{"a":1}')));
+    expect(r.raw?.blobRef).toBe("not-kept");
+    expect(s.rawBytes(r.raw!.sha256)).toBeUndefined();
   });
-  it("404 → not_found; RPC -32601 → unsupported", async () => {
-    const s = sink();
-    const a = await requestJson(new EvidenceLog(), opts(respond(404, '{"code":5}'), s), req);
-    expect(s.store.get(a.recordId!)!.availability).toBe("not_found");
-    const b = await requestJson(
-      new EvidenceLog(),
-      opts(respond(200, '{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"nope"}}'), s),
-      {
-        sourceType: "evm-rpc",
-        baseUrl: "https://x.invalid",
-        route: "",
-        method: "POST",
-        jsonBody: { method: "debug_traceTransaction" },
-      },
-    );
-    const rb = s.store.get(b.recordId!)!;
-    expect(rb.availability).toBe("unsupported");
-    expect(rb.error?.rpcCode).toBe(-32601);
-    expect(rb.verification.status).toBe("failed");
-  });
-  it("RPC error with HTTP 200 is never verified", async () => {
-    const s = sink();
-    const r = await requestJson(
-      new EvidenceLog(),
-      opts(respond(200, '{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"x"}}'), s),
-      {
-        sourceType: "evm-rpc",
-        baseUrl: "https://x.invalid",
-        route: "",
-        method: "POST",
-        jsonBody: { method: "eth_call" },
-      },
-    );
-    const rec = s.store.get(r.recordId!)!;
-    expect(rec.class).toBe("test_fixture");
-    expect(rec.verification.status).toBe("failed");
-  });
-  it("injected fetch cannot produce network-class evidence", async () => {
-    const net = new TransportEvidence({ network: { label: "n" }, clientVersion: "t", transport: "network" });
-    await expect(requestJson(new EvidenceLog(), opts(respond(200, "{}"), net), req)).rejects.toThrow(
-      /fixture/,
-    );
-  });
-  it("call kinds: re-execution is simulation, receipts are committed", () => {
-    expect(callKindFor("eth_call")).toBe("simulation");
-    expect(callKindFor("debug_traceTransaction")).toBe("simulation");
-    expect(callKindFor("eth_getTransactionReceipt")).toBe("committed");
-    expect(callKindFor("eth_blockNumber")).toBe("head");
-  });
-  it("legacy EvidenceLog output unchanged when a sink is attached", async () => {
-    const a = new EvidenceLog(),
-      b = new EvidenceLog();
-    const now = () => new Date("2026-01-01T00:00:00Z");
-    await requestJson(a, (({ sink: _s, ...o }) => ({ ...o, now }))(opts(respond(200, '{"a":1}'))), req);
-    await requestJson(b, { ...opts(respond(200, '{"a":1}')), now }, req);
-    expect(a.all()).toEqual(b.all());
+  it("only allow-listed response headers are kept", () => {
+    const s = mk();
+    const r = s.observe(obs(ok("{}", 200, { server: "cloudflare", "set-cookie": "a=b", "x-secret": "z" })));
+    expect(r.source.serverHints).toEqual({ server: "cloudflare" });
   });
 });

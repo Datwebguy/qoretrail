@@ -1,1 +1,0 @@
-{"params":{"evm_denom":"uqor","extra_eips":[],"evm_channels":[],"access_control":{"create":{"access_type":"ACCESS_TYPE_PERMISSIONLESS","access_control_list":[]},"call":{"access_type":"ACCESS_TYPE_PERMISSIONLESS","access_control_list":[]}},"active_static_precompiles":[],"history_serve_window":"8192","extended_denom_options":{"extended_denom":"aqor"}}}

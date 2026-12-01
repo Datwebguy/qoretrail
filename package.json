@@ -1,7 +1,7 @@
 {
   "name": "qoretrail",
   "version": "0.1.0",
-  "description": "CrossVM preflight, test automation and execution diagnostics for QoreChain.",
+  "description": "Know the worst an AI agent can do on QoreChain before you give it authority, then watch the chain prove it.",
   "license": "Apache-2.0",
   "type": "module",
   "private": false,
@@ -12,8 +12,6 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "fixtures",
-    "docs",
     "LICENSE",
     "README.md"
   ],
@@ -26,10 +24,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:integration": "QORETRAIL_ALLOW_LIVE_READS=true vitest run --config vitest.live.config.ts",
-    "schema": "tsx scripts/gen-schema.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "web:snapshot": "tsx scripts/web-snapshot.ts",
     "web:build": "npm --prefix web ci && npm --prefix web run build"
   },
   "devDependencies": {
@@ -45,7 +40,6 @@
   "dependencies": {
     "@cosmjs/stargate": "0.39.0",
     "@noble/curves": "1.9.7",
-    "@qorechain/evm": "^0.14.0",
     "@qorechain/sdk": "0.14.0",
     "commander": "^15.1.0",
     "viem": "^2.58.8",

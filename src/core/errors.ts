@@ -1,25 +1,5 @@
 /** Stable error codes. Never collapse distinct failures into a generic one. */
-export type ErrorCode =
-  | "NETWORK_IDENTITY_MISMATCH"
-  | "NETWORK_UNAVAILABLE"
-  | "SCHEMA_UNRECOGNIZED"
-  | "PRECOMPILE_INACTIVE"
-  | "CROSSVM_MODULE_DISABLED"
-  | "CROSSVM_MESSAGE_DISABLED"
-  | "TARGET_NOT_ALLOWLISTED"
-  | "TARGET_PIN_MISMATCH"
-  | "CALLER_WINDOW_REQUIRED"
-  | "INVALID_TARGET_VM"
-  | "INVALID_PAYLOAD"
-  | "INVALID_INPUT"
-  | "SIMULATION_REVERTED"
-  | "TARGET_EXECUTION_ERROR"
-  | "TRANSACTION_NOT_FOUND"
-  | "MESSAGE_NOT_FOUND_OR_PRUNED"
-  | "TRACE_METHOD_UNAVAILABLE"
-  | "CORRELATION_INSUFFICIENT_EVIDENCE"
-  | "WRITE_METHOD_BLOCKED"
-  | "INTERNAL";
+export type ErrorCode = "NETWORK_UNAVAILABLE" | "SCHEMA_UNRECOGNIZED" | "INVALID_INPUT" | "INTERNAL";
 
 export class QoretrailError extends Error {
   constructor(
@@ -38,4 +18,10 @@ export class InputError extends QoretrailError {
     super("INVALID_INPUT", message, details);
     this.name = "InputError";
   }
+}
+
+/** Input problems exit 2; anything else exits 4. */
+export function exitCodeForError(e: unknown): { code: 2 | 4; reason: "invalid-input" | "internal-error" } {
+  if (e instanceof QoretrailError && e.code === "INVALID_INPUT") return { code: 2, reason: "invalid-input" };
+  return { code: 4, reason: "internal-error" };
 }

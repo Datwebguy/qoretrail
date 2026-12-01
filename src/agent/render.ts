@@ -1,4 +1,4 @@
-import { sanitizeText } from "../app/render.js";
+import { sanitizeText } from "../core/text.js";
 import type { AgentAnalysis, Cap, DenomCap, KeyAnalysis } from "./analyze.js";
 
 const qor = (n: bigint): string => {
