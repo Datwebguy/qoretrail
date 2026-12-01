@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      # Deterministic, offline Test Lab: exit code and JSON validated; no network access is needed.
+      - run: node dist/cli/main.js test --json > qoretrail-fixture-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qoretrail-fixture-report-node${{ matrix.node }}
+          path: qoretrail-fixture-report.json
+      - run: npm audit --omit=dev --audit-level=high

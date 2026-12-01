@@ -1,0 +1,9 @@
+dist
+node_modules
+package-lock.json
+fixtures
+LICENSE
+*.md
+agent/
+docs/
+.github/

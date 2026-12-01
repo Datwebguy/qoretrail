@@ -1,0 +1,363 @@
+import { writeFileSync } from "node:fs";
+import { Command, InvalidArgumentError } from "commander";
+import {
+  cmdCheck,
+  cmdDryRun,
+  cmdEncode,
+  cmdInspect,
+  cmdStatus,
+  cmdTargets,
+  cmdTest,
+  readPayload,
+  type Ctx,
+} from "../app/commands.js";
+import { renderHtml, renderText, sanitizeText } from "../app/render.js";
+import { InputError, QoretrailError } from "../core/errors.js";
+import { DEFAULT_HTTP, type HttpOptions } from "../core/http.js";
+import { redact } from "../core/redact.js";
+import { packageVersion } from "../core/version.js";
+import { resolveNetwork } from "../domain/networks.js";
+import { exitCodeForError, type Report } from "../domain/report.js";
+
+export interface CliIo {
+  out(s: string): void;
+  err(s: string): void;
+  /** test hook: inject a deterministic fetch (production never sets this) */
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+}
+let io: CliIo = { out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
+let exitCode = 0;
+
+interface GlobalOpts {
+  network: string;
+  rest?: string;
+  rpc?: string;
+  evmRpc?: string;
+  json?: boolean;
+  verbose?: boolean;
+  timeout: number;
+  retries: number;
+  strict?: boolean;
+  node?: string;
+  allowIdentityOverride?: boolean;
+}
+
+const int =
+  (name: string, min: number, max: number) =>
+  (v: string): number => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max)
+      throw new InvalidArgumentError(`${name} must be an integer ${min}-${max}.`);
+    return n;
+  };
+const envInt = (k: string, d: number): number => {
+  const v = process.env[k];
+  const n = v === undefined || v === "" ? d : Number(v);
+  return Number.isFinite(n) ? n : d;
+};
+
+function makeCtx(g: GlobalOpts): Ctx {
+  const useSecondNode = g.node === "2";
+  if (g.node !== undefined && g.node !== "1" && g.node !== "2")
+    throw new InputError("--node must be 1 (main) or 2 (second public testnet node).");
+  const network = resolveNetwork(g.network, {
+    rest: g.rest ?? process.env["QORETRAIL_REST_URL_OVERRIDE"],
+    rpc: g.rpc,
+    evmRpc: g.evmRpc,
+    useSecondNode,
+    allowIdentityOverride: g.allowIdentityOverride,
+    hosted: process.env["QORETRAIL_HOSTED"] === "true",
+  });
+  const http: HttpOptions = {
+    timeoutMs: g.timeout,
+    maxRetries: g.retries,
+    maxResponseBytes: envInt("QORETRAIL_MAX_RESPONSE_BYTES", DEFAULT_HTTP.maxResponseBytes),
+    retryDelayMs: io.fetchImpl ? 0 : (DEFAULT_HTTP.retryDelayMs ?? 300),
+    ...(io.fetchImpl ? { fetchImpl: io.fetchImpl } : {}),
+  };
+  return { network, http, ...(g.strict ? { strict: true } : {}), ...(io.now ? { now: io.now } : {}) };
+}
+
+function emit(report: Report, g: GlobalOpts): void {
+  io.out((g.json ? JSON.stringify(report, null, 2) : renderText(report)) + "\n");
+  exitCode = report.summary.exitCode;
+}
+
+async function main(argv: string[]): Promise<void> {
+  const program = new Command();
+  program
+    .name("qoretrail")
+    .description(
+      "CrossVM preflight, test automation and execution diagnostics for QoreChain. Read-only: never signs or broadcasts.",
+    )
+    .version(packageVersion())
+    .option("--network <testnet|mainnet>", "network preset", process.env["QORETRAIL_NETWORK"] ?? "testnet")
+    .option("--rest <url>", "override REST (LCD) URL")
+    .option("--rpc <url>", "override consensus RPC URL")
+    .option("--evm-rpc <url>", "override EVM JSON-RPC URL")
+    .option("--node <1|2>", "testnet node: 1 = main endpoints, 2 = second public node")
+    .option("--json", "machine-readable JSON output (schema docs/report.schema.v1.json)")
+    .option("--verbose", "include evidence excerpts on stderr")
+    .option(
+      "--timeout <ms>",
+      "per-request timeout in milliseconds",
+      int("--timeout", 100, 120000),
+      envInt("QORETRAIL_HTTP_TIMEOUT_MS", 10000),
+    )
+    .option(
+      "--retries <n>",
+      "bounded retries for idempotent reads (0-5)",
+      int("--retries", 0, 5),
+      envInt("QORETRAIL_MAX_RETRIES", 2),
+    )
+    .option("--strict", "treat warnings as failures (exit 1)")
+    .option(
+      "--allow-identity-override",
+      "downgrade a chain-identity mismatch to a warning (custom networks only)",
+    )
+    .showHelpAfterError()
+    .exitOverride();
+
+  const g = (): GlobalOpts => program.opts<GlobalOpts>();
+
+  program
+    .command("status")
+    .description("network identity and CrossVM readiness")
+    .action(async () => {
+      emit(await cmdStatus(makeCtx(g()), { allowIdentityOverride: g().allowIdentityOverride }), g());
+    });
+
+  program
+    .command("targets")
+    .description("list live allowlisted targets and pins")
+    .option("--verify-pins", "compare each pin with the live contract code_id (extra requests)")
+    .action(async (o: { verifyPins?: boolean }) => {
+      const { report, targets } = await cmdTargets(makeCtx(g()), { verifyPins: o.verifyPins === true });
+      if (g().json) {
+        io.out(JSON.stringify({ ...report, targets }, null, 2) + "\n");
+      } else {
+        io.out(renderText(report) + "\n\n");
+        for (const t of targets)
+          io.out(
+            `${t.vm.padEnd(9)} ${t.address}${t.pin ? `  pin code_id=${t.pin.code_id} history_len=${t.pin.history_len}` : "  (no pin)"}${t.pinMatches === undefined ? "" : t.pinMatches === true ? "  pin OK" : t.pinMatches === false ? `  PIN MISMATCH (live ${t.liveCodeId})` : "  pin unverified"}\n`,
+          );
+      }
+      exitCode = report.summary.exitCode;
+    });
+
+  program
+    .command("check")
+    .description("evaluate a proposed CrossVM path and target")
+    .requiredOption("--contract <qor1-address>", "CosmWasm target contract")
+    .option("--source <evm>", "source VM (only evm is supported)", "evm")
+    .option("--target <cosmwasm>", "target VM kind (cosmwasm = targetVM 1)", "cosmwasm")
+    .option("--target-vm <n>", "numeric target VM (1 = CosmWasm)", int("--target-vm", 0, 255))
+    .option("--caller <address>", "caller 0x or qor1 address, to read its EVM authorisation window")
+    .option(
+      "--via-contract <0x-address>",
+      "helper contract that calls the precompile (must be admitted by a scoped window)",
+    )
+    .action(
+      async (o: {
+        contract: string;
+        source: string;
+        target: string;
+        targetVm?: number;
+        caller?: string;
+        viaContract?: string;
+      }) => {
+        if (o.source !== "evm") throw new InputError("Only --source evm is supported.");
+        const vm = o.targetVm ?? (o.target === "cosmwasm" ? 1 : o.target === "svm" ? 2 : -1);
+        if (vm < 0) throw new InputError('--target must be "cosmwasm" (svm is reported as unsupported).');
+        emit(
+          await cmdCheck(makeCtx(g()), {
+            targetVm: vm,
+            target: o.contract,
+            caller: o.caller,
+            viaContract: o.viaContract,
+            allowIdentityOverride: g().allowIdentityOverride,
+          }),
+          g(),
+        );
+      },
+    );
+
+  program
+    .command("encode")
+    .description("encode executeCrossVMCall calldata (calldata only; nothing is sent)")
+    .requiredOption("--contract <qor1-address>", "CosmWasm target contract")
+    .option("--target-vm <n>", "target VM (only 1 is supported)", int("--target-vm", 0, 255), 1)
+    .option("--payload <json>", "execute message as JSON text")
+    .option("--payload-file <path>", "file containing the execute message JSON")
+    .action((o: { contract: string; targetVm: number; payload?: string; payloadFile?: string }) => {
+      const report = cmdEncode(makeCtx(g()), {
+        targetVm: o.targetVm,
+        contract: o.contract,
+        payload: readPayload(o),
+      });
+      if (g().json) io.out(JSON.stringify(report, null, 2) + "\n");
+      else {
+        const enc = report.encoded as { to: string; data: string; selector: string };
+        io.out(
+          `${renderText(report)}\n\nCALLDATA ONLY — not a transaction.\nto:   ${enc.to}\ndata: ${enc.data}\n`,
+        );
+      }
+      exitCode = report.summary.exitCode;
+    });
+
+  program
+    .command("dry-run")
+    .description("explicit read-only eth_call simulation of a CrossVM call (never broadcasts)")
+    .requiredOption("--from <0x-address>", "caller address for the simulation")
+    .requiredOption("--contract <qor1-address>", "CosmWasm target contract")
+    .option("--target-vm <n>", "target VM (only 1 is supported)", int("--target-vm", 0, 255), 1)
+    .option("--payload <json>", "execute message as JSON text")
+    .option("--payload-file <path>", "file containing the execute message JSON")
+    .option("--block <tag>", "block tag", "latest")
+    .option("--skip-preflight", "simulate even if preflight is blocked or unknown")
+    .action(
+      async (o: {
+        from: string;
+        contract: string;
+        targetVm: number;
+        payload?: string;
+        payloadFile?: string;
+        block: string;
+        skipPreflight?: boolean;
+      }) => {
+        const ctx = makeCtx(g());
+        if (ctx.network.alias === "mainnet")
+          throw new InputError(
+            "dry-run is not run against mainnet: CrossVM is documented as unavailable there.",
+          );
+        emit(
+          await cmdDryRun(ctx, {
+            from: o.from,
+            contract: o.contract,
+            payload: readPayload(o),
+            targetVm: o.targetVm,
+            block: o.block,
+            skipPreflight: o.skipPreflight,
+          }),
+          g(),
+        );
+      },
+    );
+
+  program
+    .command("inspect <hash>")
+    .description("inspect a transaction by EVM (0x…) or Cosmos hash")
+    .option(
+      "--replay",
+      "for a reverted EVM tx, replay it with eth_call at the previous block to read revert data",
+    )
+    .option("--message-id <id...>", "also look up these CrossVM message ids")
+    .option("--no-trace-probe", "skip the trace-method capability probe")
+    .action(async (hash: string, o: { replay?: boolean; messageId?: string[]; traceProbe: boolean }) => {
+      emit(
+        await cmdInspect(makeCtx(g()), hash, {
+          replay: o.replay === true,
+          messageIds: o.messageId ?? [],
+          noTraceProbe: !o.traceProbe,
+        }),
+        g(),
+      );
+    });
+
+  program
+    .command("test")
+    .description("run the CrossVM Test Lab (fixtures by default; --live-read-only for the testnet)")
+    .option(
+      "--live-read-only",
+      "opt in to read-only checks against the live testnet (no signing, no broadcast)",
+    )
+    .action(async (o: { liveReadOnly?: boolean }) => {
+      emit(await cmdTest(makeCtx(g()), { liveReadOnly: o.liveReadOnly === true }), g());
+    });
+
+  program
+    .command("report")
+    .description("write a JSON or HTML report")
+    .option("--format <json|html>", "output format", "json")
+    .option("--out <path>", "output file (stdout if omitted)")
+    .option("--contract <qor1-address>", "include a target check")
+    .option("--with-tests", "append the offline fixture Test Lab results")
+    .action(async (o: { format: string; out?: string; contract?: string; withTests?: boolean }) => {
+      if (o.format !== "json" && o.format !== "html") throw new InputError("--format must be json or html.");
+      const ctx = makeCtx(g());
+      let report = o.contract
+        ? await cmdCheck(ctx, { targetVm: 1, target: o.contract })
+        : await cmdStatus(ctx);
+      if (o.withTests) {
+        const t = await cmdTest(ctx, {});
+        report = {
+          ...report,
+          command: `${report.command}+test`,
+          findings: [...report.findings, ...t.findings],
+          tests: t.tests ?? [],
+          evidence: [...report.evidence],
+          limitations: [
+            ...report.limitations,
+            ...t.limitations.filter((l) => !report.limitations.includes(l)),
+          ],
+          summary: {
+            ...report.summary,
+            fail: report.summary.fail + t.summary.fail,
+            pass: report.summary.pass + t.summary.pass,
+            warning: report.summary.warning + t.summary.warning,
+          },
+        };
+      }
+      const body = o.format === "html" ? renderHtml(report) : JSON.stringify(report, null, 2) + "\n";
+      if (o.out) writeFileSync(o.out, body, "utf8");
+      else io.out(body);
+      io.err(`report: ${report.readiness ?? "n/a"} (exit ${report.summary.exitCode})\n`);
+      exitCode = report.summary.exitCode;
+    });
+
+  try {
+    await program.parseAsync(argv);
+  } catch (e) {
+    if (
+      e &&
+      typeof e === "object" &&
+      "code" in e &&
+      typeof (e as { code: unknown }).code === "string" &&
+      String((e as { code: string }).code).startsWith("commander.")
+    ) {
+      const c = (e as { code: string; exitCode?: number }).code;
+      exitCode =
+        c === "commander.helpDisplayed" || c === "commander.version" || c === "commander.help" ? 0 : 2;
+      return;
+    }
+    const x = exitCodeForError(e);
+    const message = redact(e instanceof Error ? e.message : String(e));
+    if (program.opts<GlobalOpts>().json) {
+      io.out(
+        JSON.stringify(
+          {
+            error: {
+              code: e instanceof QoretrailError ? e.code : "INTERNAL",
+              message: sanitizeText(message),
+              exitCode: x.code,
+            },
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+    } else {
+      io.err(`qoretrail: ${x.code === 2 ? "invalid input" : "internal error"}: ${sanitizeText(message)}\n`);
+    }
+    exitCode = x.code;
+  }
+}
+
+/** Run the CLI and return its exit code (never calls process.exit). */
+export async function runCli(argv: string[], custom?: CliIo): Promise<number> {
+  io = custom ?? { out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
+  exitCode = 0;
+  await main(argv);
+  return exitCode;
+}

@@ -1,0 +1,15 @@
+# Example: gate a CrossVM integration on live testnet readiness in your own repository.
+# Exit codes: 0 ok · 1 definite failure (blocked/unsupported/failed check) · 2 invalid input · 3 indeterminate · 4 internal error
+name: crossvm-preflight
+on: [pull_request]
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx qoretrail check --network testnet --contract ${{ vars.CROSSVM_TARGET }} --json > report.json
+        continue-on-error: false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: qoretrail-report, path: report.json }

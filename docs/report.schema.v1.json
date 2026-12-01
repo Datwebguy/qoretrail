@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "qoretrail"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "command": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "live",
+        "fixture"
+      ]
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string",
+          "enum": [
+            "testnet",
+            "mainnet",
+            "custom"
+          ]
+        },
+        "cosmosChainId": {
+          "type": "string"
+        },
+        "evmChainId": {
+          "type": "number"
+        },
+        "observedCosmosChainId": {
+          "type": "string"
+        },
+        "observedEvmChainId": {
+          "type": "number"
+        },
+        "blockHeight": {
+          "type": "string"
+        },
+        "endpoints": {
+          "type": "object",
+          "properties": {
+            "rest": {
+              "type": "string"
+            },
+            "consensusRpc": {
+              "type": "string"
+            },
+            "evmRpc": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "rest",
+            "consensusRpc",
+            "evmRpc"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "label",
+        "alias",
+        "cosmosChainId",
+        "evmChainId",
+        "endpoints"
+      ],
+      "additionalProperties": false
+    },
+    "readiness": {
+      "type": "string",
+      "enum": [
+        "READY",
+        "BLOCKED",
+        "WARNING",
+        "UNKNOWN",
+        "NOT_SUPPORTED"
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "pass": {
+          "type": "number"
+        },
+        "fail": {
+          "type": "number"
+        },
+        "warning": {
+          "type": "number"
+        },
+        "unknown": {
+          "type": "number"
+        },
+        "unsupported": {
+          "type": "number"
+        },
+        "exitCode": {
+          "type": "number"
+        },
+        "exitReason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pass",
+        "fail",
+        "warning",
+        "unknown",
+        "unsupported",
+        "exitCode",
+        "exitReason"
+      ],
+      "additionalProperties": false
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "warning",
+              "unknown",
+              "unsupported"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "severity",
+          "title",
+          "detail",
+          "required",
+          "evidenceIds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "dryRun": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "encoded": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "transactions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    "correlations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "rest",
+              "evm-rpc",
+              "consensus-rpc",
+              "sdk",
+              "fixture"
+            ]
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "methodOrRoute": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "blockHeight": {
+            "type": "string"
+          },
+          "requestSummary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "responseDigest": {
+            "type": "string"
+          },
+          "rawExcerpt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sourceType",
+          "endpoint",
+          "methodOrRoute",
+          "observedAt",
+          "outcome"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "tool",
+    "command",
+    "mode",
+    "network",
+    "summary",
+    "findings",
+    "transactions",
+    "messages",
+    "correlations",
+    "evidence",
+    "limitations"
+  ],
+  "additionalProperties": false
+}

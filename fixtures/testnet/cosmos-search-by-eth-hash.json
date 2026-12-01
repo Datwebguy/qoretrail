@@ -1,0 +1,209 @@
+{
+ "tx_responses": [
+  {
+   "height": "11063924",
+   "txhash": "AD4A611208D7FABD1516917457628C71564C9D8F95C3BD7C34739DC5673D8CD3",
+   "code": 0,
+   "codespace": "",
+   "gas_wanted": "2000000",
+   "gas_used": "1000000",
+   "timestamp": "2026-12-01T02:58:36Z",
+   "events": [
+    {
+     "type": "message",
+     "attributes": [
+      {
+       "key": "sender",
+       "value": "qor1pnsv95m0ed3r3frl66zs6kncc0pq2nkewwl5wn",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "tx",
+     "attributes": [
+      {
+       "key": "fee",
+       "value": "225000000000000000uqor",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "ethereum_tx",
+     "attributes": [
+      {
+       "key": "ethereumTxHash",
+       "value": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+       "index": true
+      },
+      {
+       "key": "txIndex",
+       "value": "0",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "attributes": [
+      {
+       "key": "action",
+       "value": "/cosmos.evm.vm.v1.MsgEthereumTx",
+       "index": true
+      },
+      {
+       "key": "sender",
+       "value": "qor1pnsv95m0ed3r3frl66zs6kncc0pq2nkewwl5wn",
+       "index": true
+      },
+      {
+       "key": "msg_index",
+       "value": "0",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "crossvm_request",
+     "attributes": [
+      {
+       "key": "message_id",
+       "value": "19d28beece81c4e35c61a1876cea205d",
+       "index": true
+      },
+      {
+       "key": "source_vm",
+       "value": "evm",
+       "index": true
+      },
+      {
+       "key": "target_vm",
+       "value": "cosmwasm",
+       "index": true
+      },
+      {
+       "key": "target_contract",
+       "value": "qor1ju47mu5g9dqv6f0l69u63m6ent8cev5xhaeza2zg3zhqc98jz60q33snch",
+       "index": true
+      },
+      {
+       "key": "sender",
+       "value": "qor1j0fejz6sx20pqvupp2cxj88g55zm4mjjds9cd6",
+       "index": true
+      },
+      {
+       "key": "msg_index",
+       "value": "0",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "crossvm_response",
+     "attributes": [
+      {
+       "key": "message_id",
+       "value": "19d28beece81c4e35c61a1876cea205d",
+       "index": true
+      },
+      {
+       "key": "status",
+       "value": "executed",
+       "index": true
+      },
+      {
+       "key": "msg_index",
+       "value": "0",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "attributes": [
+      {
+       "key": "sender",
+       "value": "qor17xpfvakm2amg962yls6f84z3kell8c5lyj5r7l",
+       "index": true
+      },
+      {
+       "key": "msg_index",
+       "value": "0",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "ethereum_tx",
+     "attributes": [
+      {
+       "key": "amount",
+       "value": "0",
+       "index": true
+      },
+      {
+       "key": "ethereumTxHash",
+       "value": "0xabdf72563709521d791b6448e96352d88e3074a3b632e7e377babc3f41eb756b",
+       "index": true
+      },
+      {
+       "key": "txIndex",
+       "value": "0",
+       "index": true
+      },
+      {
+       "key": "txGasUsed",
+       "value": "1000000",
+       "index": true
+      },
+      {
+       "key": "txHash",
+       "value": "ad4a611208d7fabd1516917457628c71564c9d8f95c3bd7c34739dc5673d8cd3",
+       "index": true
+      },
+      {
+       "key": "recipient",
+       "value": "0x93d3990b50329E1033810Ab0691Ce8A505bAEe52",
+       "index": true
+      },
+      {
+       "key": "msg_index",
+       "value": "0",
+       "index": true
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "attributes": [
+      {
+       "key": "module",
+       "value": "evm",
+       "index": true
+      },
+      {
+       "key": "sender",
+       "value": "0x0ce0c2d36fcb6238a47fd6850d5a78c3c2054ed9",
+       "index": true
+      },
+      {
+       "key": "txType",
+       "value": "2",
+       "index": true
+      },
+      {
+       "key": "msg_index",
+       "value": "0",
+       "index": true
+      }
+     ]
+    }
+   ],
+   "message_types": [
+    "/cosmos.evm.vm.v1.MsgEthereumTx"
+   ]
+  }
+ ],
+ "total": "1"
+}
