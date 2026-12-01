@@ -9,7 +9,7 @@ export interface NetworkConfig {
   rest: string;
   consensusRpc: string;
   evmRpc: string;
-  /** Sourced from build.qorechain.io FAQ and docs; see RESEARCH_LOG.md. */
+  /** Sourced from build.qorechain.io FAQ and docs; see docs/engineering/RESEARCH_LOG.md. */
   crossVmDocumentedAvailable: boolean;
 }
 
