@@ -23,6 +23,10 @@ import { TransportEvidence } from "../evidence/transport.js";
 import { sealFindings } from "../evidence/findings.js";
 import { RunWriter } from "../evidence/run-dir.js";
 import { randomBytes } from "node:crypto";
+import { analyzeAgent } from "../agent/analyze.js";
+import { readAgentSnapshot } from "../agent/chain.js";
+import { sealAnalysis, toJson } from "../agent/evidence.js";
+import { renderAnalysis } from "../agent/render.js";
 import { exitCodeForError, type Report } from "../domain/report.js";
 
 export interface CliIo {
@@ -128,14 +132,14 @@ function newSession(
  * Seals findings and closes the run. Findings are sealed only when the whole run used one command
  * log: legacy ids (E1, E2, …) restart per log, and a wrong premise link is worse than none.
  */
-function finishSession(reports: Report[]): void {
+function finishSession(reports: Report[], label?: string): void {
   if (!session) return;
   const now = (io.now ?? (() => new Date()))();
   const single = reports.length === 1 && session.sink.logCount() <= 1;
   const recs = single ? sealFindings(session.sink, reports[0]!.findings, now) : [];
   if (session.writer) {
     session.writer.close({
-      command: reports.map((r) => r.command).join("+"),
+      command: label ?? reports.map((r) => r.command).join("+"),
       readiness: reports[0]?.readiness ?? null,
       records: session.sink.store.allRecords().length,
       findingRecords: recs.map((r) => r.id),
@@ -211,6 +215,58 @@ async function main(argv: string[]): Promise<void> {
     .description("network identity and CrossVM readiness")
     .action(async () => {
       emit(await cmdStatus(makeCtx(g()), { allowIdentityOverride: g().allowIdentityOverride }), g());
+    });
+
+  const agent = program
+    .command("agent")
+    .description("analyse what an AI agent's on-chain permissions allow (read-only)");
+  agent
+    .command("inspect")
+    .description("read an account's agent keys, spending rules and window live and compute the worst case")
+    .argument("<address>", "the qor1… account that granted the agent its permissions")
+    .action(async (address: string) => {
+      const ctx = makeCtx(g());
+      const sink = ctx.http.sink;
+      if (!sink) throw new QoretrailError("INTERNAL", "evidence sink missing");
+      const now = ctx.now ?? (() => new Date());
+      const read = await readAgentSnapshot({
+        rest: ctx.network.rest,
+        address,
+        sink,
+        now,
+        ...(ctx.http.fetchImpl ? { fetchImpl: ctx.http.fetchImpl } : {}),
+      });
+      const analysis = analyzeAgent(read.snapshot, now());
+      const record = sealAnalysis(sink, analysis, read.recordIds, now());
+      if (g().json)
+        io.out(
+          JSON.stringify(
+            toJson({
+              analysis,
+              readNotes: read.notes,
+              evidence: {
+                observations: read.recordIds,
+                analysisRecord: record.id,
+                status: record.verification.status,
+                class: record.class,
+              },
+            }),
+            null,
+            2,
+          ) + "\n",
+        );
+      else
+        io.out(
+          renderAnalysis(analysis, {
+            rest: ctx.network.rest,
+            readNotes: read.notes,
+            transportRecords: read.recordIds.length,
+            analysisRecordId: record.id,
+            analysisStatus: record.verification.status,
+          }) + "\n",
+        );
+      finishSession([], "agent inspect");
+      exitCode = 0;
     });
 
   program
