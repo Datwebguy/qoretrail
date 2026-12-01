@@ -222,6 +222,14 @@ describe("CLI end to end (offline, fixture network)", () => {
     expect(r.out).toMatch(/Content-Security-Policy/);
   });
 
+  it("report --with-tests includes the labelled Test Lab table", async () => {
+    const r = await cli(["report", "--format", "html", "--with-tests"], testnetRoutes());
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/<h2>Test Lab<\/h2>/);
+    expect(r.out).toMatch(/SYNTHETIC: hand-made failure case/);
+    expect(r.out).toMatch(/REAL testnet tx 0xabdf/);
+  });
+
   it("S-004: hostile chain-supplied text is escaped in HTML and control chars stripped in text output", () => {
     const hostile = `<script>alert(1)</script><img src=x onerror=alert(2)>\u001b[31m`;
     const rep = reportSchema.parse({

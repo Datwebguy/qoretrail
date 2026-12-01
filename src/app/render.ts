@@ -32,14 +32,14 @@ export function renderText(r: Report): string {
   L.push(`Source  : REST ${r.network.endpoints.rest} | EVM ${r.network.endpoints.evmRpc}`);
   if (r.readiness) L.push(`Readiness: ${r.readiness}`);
   L.push("");
-  const showTests = Boolean(r.tests?.length) && r.command.startsWith("test");
+  const showTests = Boolean(r.tests?.length);
   for (const f of showTests ? [] : r.findings) {
     L.push(`[${MARK[f.status]}] ${f.code}: ${sanitizeText(f.title)}`);
     L.push(`        ${sanitizeText(f.detail)}`);
     if (f.remediation) L.push(`        fix: ${sanitizeText(f.remediation)}`);
     if (f.evidenceIds.length) L.push(`        evidence: ${f.evidenceIds.join(", ")}`);
   }
-  if (r.tests?.length && r.command.startsWith("test")) {
+  if (r.tests?.length) {
     L.push("", "Tests:");
     for (const t of r.tests as Array<Record<string, unknown>>) {
       L.push(
@@ -64,7 +64,7 @@ export function renderHtml(r: Report): string {
         `<tr class="${e(f.status)}"><td>${e(f.status.toUpperCase())}</td><td><code>${e(f.code)}</code></td><td>${e(f.title)}<br><small>${e(f.detail)}</small>${f.remediation ? `<br><small>Fix: ${e(f.remediation)}</small>` : ""}</td><td>${e(f.evidenceIds.join(", "))}</td></tr>`,
     )
     .join("\n");
-  const tests = ((r.command.startsWith("test") ? r.tests : []) ?? []) as Array<Record<string, unknown>>;
+  const tests = (r.tests ?? []) as Array<Record<string, unknown>>;
   const trows = tests
     .map(
       (t) =>
