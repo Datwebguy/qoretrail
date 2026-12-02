@@ -38,6 +38,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 - [What is enforced where](#what-is-enforced-where)
 - [Threat model](#threat-model)
 - [Development](#development)
+- [Team](#team)
 - [Credits](#credits)
 - [License](#license)
 
@@ -255,6 +256,10 @@ npm run web:build    # build the website
 ```
 
 The website lives in [`web`](web) and imports the shared analyzer from `src/agent`.
+
+## Team
+
+QoreTrail is built by [Datwebguy](https://github.com/Datwebguy) and [majorlabs](https://github.com/majorlabs).
 
 ## Credits
 
