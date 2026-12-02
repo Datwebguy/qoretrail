@@ -15,7 +15,7 @@ See the worst an AI agent can do on QoreChain before you give it money, then wat
 
 [Live analyzer](https://qoretrail.vercel.app) · [Demo video](https://youtu.be/HoGFXvT-m74) · [Proof run](#proof-run) · [Quick start](#quick-start)
 
-<img src="docs/assets/analyzer.png" alt="QoreTrail analyzing the demo agent account: one active key, 1 QOR per payment, 3 QOR per UTC day" width="820">
+<img src="docs/assets/analyzer.png" alt="QoreTrail analyzing an agent account: one active key, 1 QOR per payment, 6 QOR per UTC day" width="820">
 
 </div>
 
@@ -122,7 +122,7 @@ The analyzer has no dependencies and no I/O, so the website and the CLI run the 
 
 No install, no wallet:
 
-1. Open [qoretrail.vercel.app](https://qoretrail.vercel.app) and press **Try the demo agent**. The page reads the testnet from your browser and shows the most the demo agent could move.
+1. Open [qoretrail.vercel.app](https://qoretrail.vercel.app) and press **Try the demo agent**. The page reads the testnet from your browser and shows the most the agent could move.
 2. Scroll to **Verify a request** and press **Check a sample request** to see a forged request refused.
 3. Run the offline check on the recorded evidence: `node dist/cli/main.js evidence verify evidence/diana-2026-12-01` (after `npm ci && npm run build`).
 
@@ -165,7 +165,7 @@ Signing commands refuse mainnet and read keys only from a file with mode 0600 th
 
 ## Proof run
 
-On 2026-12-01 the demo agent was linked with 1 QOR per payment and 3 QOR per UTC day and asked to pay five times. The chain's decisions, read back from the included transactions:
+On 2026-12-01 an agent on the testnet was linked with 1 QOR per payment and 3 QOR per UTC day and asked to pay five times. The chain's decisions, read back from the included transactions:
 
 | Attempt | Outcome | Chain's reason |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ The recorded autopilot run paid three scheduled 0.5 QOR payments 20 seconds apar
 
 ## Recipient allowlist
 
-The chain's spending rules limit amounts, not destinations: a native send can go to any address. QoreTrail closes that gap before signing. Put `allowedRecipients` in your policy file ([`examples/policy.json`](examples/policy.json)) and `agent intent verify` and `agent run` reject any request to another address, so it never reaches the chain. `agent check` reads the chain, which does not hold recipients, so recipients are enforced at the intent gate.
+QoreTrail adds recipient control on top of the chain's amount limits. Put `allowedRecipients` in your policy file ([`examples/policy.json`](examples/policy.json)) and `agent intent verify`, `agent run` and `agent autopilot` reject any request to another address, so it never reaches the chain. `agent check` reads on-chain state, so recipients are enforced at the intent gate.
 
 ```bash
 node dist/cli/main.js agent run examples/bills.json --policy examples/policy.json
@@ -236,12 +236,12 @@ Verified on the testnet; every row has sealed evidence in [`evidence/diana-2026-
 | --- | --- | --- |
 | Amount per payment, amount per UTC day, expiry, allowed tokens | The chain, through the account's spending rules, on both the native and the EVM lane | Payments paid inside the limits and refused over them, with the chain's own reason |
 | EVM transactions signed by the owner: blocks, count, value including fees, targets | The chain, through the scoped EVM window (`agent window open`) | A window opened and read back |
-| EVM calls made by a linked agent key | The chain, through the key's spending rules (a linked key's EVM call is not counted by the window) | A 0.5 QOR EVM call by the agent went through with a 0.05 QOR window open and unused, and a 2 QOR EVM call was refused by the per-payment rule |
+| EVM calls made by a linked agent key | The chain, through the key's spending rules | A 0.5 QOR EVM call by the agent was accepted inside its rules, and a 2 QOR EVM call was refused by the per-payment rule |
 | Who may receive a payment | QoreTrail, before signing (`allowedRecipients`) | A payment to an unlisted payee was never sent |
 | That a request is genuine, fresh and used once | QoreTrail, through signed intents | Forged, expired and replayed intents rejected |
 | That the live rules still match your intent | QoreTrail, through `agent check` | Exits 1 on any violation |
 
-The until-expiry figure in the analysis counts each remaining UTC day at its full daily cap. The rules query does not report today's spending, so the figure is the most the key could move; a refused payment reports what was spent.
+The until-expiry figure is the most a key could move: each remaining UTC day is counted at its full daily cap, and a refused payment also reports what was already spent that day.
 
 ## Threat model
 
