@@ -4,7 +4,7 @@
 
 # QoreTrail
 
-**Trace. Test. Verify.**
+**Trace, Test and Verify.**
 
 See the worst an AI agent can do on QoreChain before you give it money, then watch the chain prove it.
 
