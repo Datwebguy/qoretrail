@@ -122,7 +122,7 @@ The analyzer has no dependencies and no I/O, so the website and the CLI run the 
 
 No install, no wallet:
 
-1. Open [qoretrail.vercel.app](https://qoretrail.vercel.app) and press **Try the demo agent**. The page reads the testnet from your browser and shows the most the agent could move.
+1. Open [qoretrail.vercel.app](https://qoretrail.vercel.app) and press **Try an example agent**. The page reads the testnet from your browser and shows the most the agent could move.
 2. Scroll to **Verify a request** and press **Check a sample request** to see a forged request refused.
 3. Run the offline check on the recorded evidence: `node dist/cli/main.js evidence verify evidence/diana-2026-12-01` (after `npm ci && npm run build`).
 

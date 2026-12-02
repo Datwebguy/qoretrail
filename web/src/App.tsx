@@ -22,7 +22,7 @@ import proof from "./proof.json";
 
 const nonces = new MemoryNonceStore();
 
-/** The account that holds the QoreTrail demo agent on the Diana testnet (throwaway, no value). */
+/** The account that holds the QoreTrail example agent on the Diana testnet (throwaway, no value). */
 const DEMO_ACCOUNT = "qor14kxn8utcs8g6dyz8tudksztp0q7y4fczh08jea";
 const EXPLORER_TX = "https://explore.qore.network/tx/";
 const REPO = "https://github.com/Datwebguy/qoretrail";
@@ -378,13 +378,13 @@ function Hero({
                 }}
                 className="text-violet underline-offset-4 hover:underline"
               >
-                Try the demo agent
+                Try an example agent
               </button>
               <span>It is a throwaway testnet account that our own runs use.</span>
             </div>
             <HowTo
               steps={[
-                "Paste a QoreChain account (it starts with qor1), or tap the demo agent.",
+                "Paste a QoreChain account (it starts with qor1), or tap the example agent.",
                 "Read the most each agent key could ever move, and what it can reach.",
                 "Check it against your own limits below.",
               ]}
@@ -930,7 +930,7 @@ function Proof() {
       <SectionHead
         fig="Proof run"
         title="The chain enforced the limits. We only asked."
-        sub="We linked a demo agent with spending limits and asked it to pay. The chain, not our code, accepted or refused every payment. Each row below is one attempt."
+        sub="We linked an agent with spending limits on the testnet and asked it to pay. The chain, not our code, accepted or refused every payment. Each row below is one attempt."
         steps={[
           "Read the outcome and the reason the chain gave.",
           "Open a transaction link to see it in the explorer.",

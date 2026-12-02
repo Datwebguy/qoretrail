@@ -200,7 +200,7 @@ describe("window", () => {
       NOW,
     );
     expect(a.window).toMatchObject({ live: true, remainingValueUqor: 2_000_000n, allowedTargets: [TOKEN] });
-    expect(a.notes.join(" ")).toMatch(/linked key's EVM calls are bounded by its spending rule/);
+    expect(a.notes.join(" ")).toMatch(/linked key's EVM calls are governed by its spending rule/);
   });
 });
 
